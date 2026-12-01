@@ -45,19 +45,43 @@ public static class SqliteUserMigrationBootstrapper
         try
         {
             var appliedMigrations = context.Database.GetAppliedMigrations().ToArray();
+            var existingTables = ReadTableNames(context.Database.GetDbConnection());
+
+            if (existingTables.Count == 0)
+            {
+                context.Database.CloseConnection();
+                context.Database.Migrate();
+                return;
+            }
+
             if (appliedMigrations.Length == 0)
             {
-                var existingTables = ReadTableNames(context.Database.GetDbConnection());
-                if (existingTables.Count > 0)
+                var identityTablesExist = existingTables.Any(
+                    tableName => tableName.StartsWith("AspNet", StringComparison.OrdinalIgnoreCase));
+
+                if (identityTablesExist)
                 {
                     ValidateExistingSchema(context.Database.GetDbConnection(), existingTables);
                     BaselineExistingDatabase(context, migrations[0]);
                 }
+                else
+                {
+                    context.Database.CloseConnection();
+                    context.Database.Migrate();
+                    return;
+                }
+            }
+            else
+            {
+                ValidateExistingSchema(context.Database.GetDbConnection(), existingTables);
             }
         }
         finally
         {
-            context.Database.CloseConnection();
+            if (context.Database.GetDbConnection().State != System.Data.ConnectionState.Closed)
+            {
+                context.Database.CloseConnection();
+            }
         }
 
         context.Database.Migrate();

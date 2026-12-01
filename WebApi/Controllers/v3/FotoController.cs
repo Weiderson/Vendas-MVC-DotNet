@@ -9,6 +9,7 @@ using WebApi.infrastructure;
 
 namespace WebApi.Controllers.v3
 {
+    [Authorize]
     [ApiController]
     [Route("api/v{version:apiVersion}/foto")]
     [ApiVersion("3.0")]
@@ -74,7 +75,6 @@ namespace WebApi.Controllers.v3
 
 
         [HttpDelete]
-        [Authorize]
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {
@@ -104,7 +104,6 @@ namespace WebApi.Controllers.v3
 
 
         [HttpPost]
-        [Authorize]
         [Route("Upload")]
         [RequestSizeLimit(5_500_000)]
         [RequestFormLimits(MultipartBodyLengthLimit = 5_500_000)]

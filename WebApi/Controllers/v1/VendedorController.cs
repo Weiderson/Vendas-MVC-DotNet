@@ -7,6 +7,7 @@ using WebApi.infrastructure;
 
 namespace WebApi.Controllers.v1
 {
+    [Authorize]
     [ApiController]
     [Route("api/v{version:apiVersion}/vendedor")]
     [ApiVersion("1.0")]
@@ -69,7 +70,6 @@ namespace WebApi.Controllers.v1
 
 
         [HttpPost]
-        [Authorize]
         public async Task<IActionResult> Add(Vendedor vendedor)
         {
             try
@@ -97,7 +97,6 @@ namespace WebApi.Controllers.v1
 
         
         [HttpPut]
-        [Authorize]
         public async Task<IActionResult> Update(Vendedor vendedor)
         {
             try
@@ -136,7 +135,6 @@ namespace WebApi.Controllers.v1
 
 
         [HttpDelete]
-        [Authorize]
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ContatosWebApi.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/contato")]
     public class ContatosController : ControllerBase
@@ -20,7 +21,6 @@ namespace ContatosWebApi.Controllers
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        [Authorize]
         [HttpPost]
 
         []

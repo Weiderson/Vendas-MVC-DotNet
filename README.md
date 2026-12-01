@@ -31,28 +31,25 @@ Abra dois terminais na raiz do repositório.
 **Terminal 1 — API:**
 
 ```powershell
-dotnet run --project .\WebApi\WebApi.csproj --launch-profile https
+dotnet run --project .\WebApi\WebApi.csproj --launch-profile http
 ```
 
-No perfil `https`, a API escuta em `https://localhost:7141` e `http://localhost:5152`. O WebApp usa o endereço HTTP local para chamar a API durante o desenvolvimento, evitando depender da confiança do certificado HTTPS de desenvolvimento.
+No perfil `http`, a API escuta em `http://localhost:5152`. O WebApp usa esse endereço local para chamar a API durante o desenvolvimento.
 
 **Terminal 2 — WebApp:**
 
 ```powershell
-dotnet run --project .\WebApp\WebApp.csproj --launch-profile https
+dotnet run --project .\WebApp\WebApp.csproj --launch-profile http
 ```
 
 Endereços locais:
 
 | Recurso | Endereço |
 | --- | --- |
-| Página inicial | <https://localhost:7209> |
-| Painel e gráfico (**PROJEÇÃO**) | <https://localhost:7209/VendedorApp> |
-| Lista de vendas via API (**API VENDA**) | <https://localhost:7209/VendaAPI> |
-| Swagger da API | <https://localhost:7141/swagger> |
-| Swagger por HTTP local | <http://localhost:5152/swagger> |
-
-Se o navegador avisar que o certificado HTTPS de desenvolvimento não é confiável, use o endereço HTTP do Swagger ou confie no certificado de desenvolvimento local.
+| Página inicial | <http://localhost:5085> |
+| Painel e gráfico (**PROJEÇÃO**) | <http://localhost:5085/VendedorApp> |
+| Lista de vendas via API (**API VENDA**) | <http://localhost:5085/VendaAPI> |
+| Swagger da API | <http://localhost:5152/swagger> |
 
 ## Banco local e dados de demonstração
 
@@ -78,7 +75,7 @@ As rotas versionadas usam o formato `/api/v{versão}/{recurso}`.
 | v2 | `/api/v2/vendedor` | Listar/consultar vendedores e excluir fisicamente |
 | v3 | `/api/v3/foto` | Listar/consultar fotos, enviar em `/Upload` e excluir foto |
 
-As operações `POST`, `PUT` e `DELETE` exigem a chave enviada no cabeçalho `X-API-Key`; as consultas `GET` continuam públicas. O Swagger oferece o botão **Authorize** para informar a chave. O upload aceita somente PNG/JPEG com até 5 MiB por arquivo; as imagens continuam armazenadas como BLOB no SQLite.
+Todas as operações da API exigem a chave enviada no cabeçalho `X-API-Key`. O Swagger identifica cada operação como protegida e oferece o botão **Authorize** para informar a chave. O upload aceita somente PNG/JPEG com até 5 MiB por arquivo; as imagens continuam armazenadas como BLOB no SQLite.
 
 O Swagger apresenta as rotas e os modelos disponíveis para cada versão.
 

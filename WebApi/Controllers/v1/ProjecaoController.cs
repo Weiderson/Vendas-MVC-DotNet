@@ -7,6 +7,7 @@ using WebApi.infrastructure;
 
 namespace WebApi.Controllers.v1
 {
+    [Authorize]
     [ApiController]
     [Route("api/v{version:apiVersion}/projecao")]
     [ApiVersion("1.0")]
@@ -68,7 +69,6 @@ namespace WebApi.Controllers.v1
 
 
         [HttpPost]
-        [Authorize]
         public async Task<IActionResult> Add(Projecao projecao)
         {
             try
@@ -107,7 +107,6 @@ namespace WebApi.Controllers.v1
 
         
         [HttpPut]
-        [Authorize]
         public async Task<IActionResult> Update(Projecao projecao)
         {
             try
@@ -145,7 +144,6 @@ namespace WebApi.Controllers.v1
 
 
         [HttpDelete]
-        [Authorize]
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {

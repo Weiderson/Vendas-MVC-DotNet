@@ -40,27 +40,14 @@ builder.Services.AddApiVersioning(options =>
 builder.Services.AddSwaggerGen(c =>
 {
     c.OperationFilter<SwaggerDefaultValues>();
+    c.OperationFilter<SwaggerAuthorizationOperationFilter>();
     c.CustomSchemaIds(x => x.GetCustomAttribute<DisplayNameAttribute>(false)?.DisplayName ?? x.Name);
     c.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
     {
-        Description = "API key required for write operations.",
+        Description = "API key required for protected operations. Enter the key configured as ApiSecurity:Key.",
         Name = ApiKeyAuthenticationHandler.HeaderName,
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.ApiKey
-    });
-    c.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "ApiKey"
-                }
-            },
-            Array.Empty<string>()
-        }
     });
 });
 

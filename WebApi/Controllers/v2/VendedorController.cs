@@ -8,6 +8,7 @@ using WebApi.infrastructure;
 
 namespace WebApi.Controllers.v2
 {
+    [Authorize]
     [ApiController]
     [Route("api/v{version:apiVersion}/vendedor")]
     [ApiVersion("2.0")]
@@ -70,7 +71,6 @@ namespace WebApi.Controllers.v2
 
 
         [HttpDelete]
-        [Authorize]
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {
