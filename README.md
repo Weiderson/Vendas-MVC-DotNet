@@ -1,5 +1,10 @@
 # Sistema de Projeção de Vendas com API integrada - 2025
 
+> [!WARNING]
+> **Atenção:** Esta branch (`main`) contém apenas a versão inicial do projeto e está congelada.
+>
+> Todas as atualizações e novidades estão sendo desenvolvidas na branch **[atualizacao](../../tree/atualizacao)**.
+
 ### AUTOR
 <ins>WEIDERSON MENDES QUEIROZ - ANALISTA DESENVOLVEDOR .NET</ins>
 
