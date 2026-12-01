@@ -1,70 +1,69 @@
 ﻿@using WebApp.ViewModels;
 @model RegisterViewModel;
 @{
-    ViewData["Title"] = "Register";
-    Layout = "~/Views/Shared/_layout.cshtml";
+    ViewData["Title"] = "Cadastro";
+    Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-<head>
+@section Styles {
     <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
-</head>
-    
- <div class="container">   
-    <main>
-        <div class="margi-init">
-            <div class="card w-25 box2 warning ml-100 mr-100 mx-auto text-center">
-                <div class="panel-heading">
-                    <h3 class="panel-title">
-                        <a class="nav-link text_sh4 iconeLogin"><i class="fa-regular fa-address-card fa-2x"></i></a>
-                    </h3>
+}
+
+<div class="margi-init">
+    <div class="card account-card register-card box2 warning mx-auto text-center">
+        <div class="panel-heading">
+            <h3 class="panel-title">
+                <span class="nav-link text_sh4 iconeLogin" aria-hidden="true"><i class="fa-regular fa-address-card fa-2x"></i></span>
+            </h3>
+        </div>
+        <hr class="config1" />
+        <div class="panel-body">
+            <form asp-action="Register" asp-controller="Account" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert"></div>
+                <div class="form-group itemLogin">
+                    <label asp-for="Name" class="form-label">Nome</label>
+                    <input asp-for="Name" autocomplete="name" class="form-control btn btn-outline-light input-sm" placeholder="Digite seu nome" />
+                    <span asp-validation-for="Name" class="text-danger"></span>
                 </div>
-                <hr class="config1" />
-                <div class="panel-body">
-                    <form role="form" asp-action="Register" asp-controller="Account" method="post">
 
-                        <div class="form-group itemLogin">
-                            <input asp-for="Name" class="form-control btn btn-outline-light input-sm" placeholder="Digite o Nome" />
-                            <span asp-validation-for="Name" class="text-danger"></span>
-                        </div>
-
-                        <div class="form-group itemLogin">
-                            <input asp-for="Email" class="form-control btn btn-outline-light input-sm" placeholder="Digite o Email" />
-                            <span asp-validation-for="Email" class="text-danger"></span>
-                        </div>
-
-                        <div class="form-group itemLogin">
-                            <input asp-for="Password" class="form-control btn btn-outline-light input-sm" placeholder="Digite a Senha" />
-                            <span asp-validation-for="Password" class="text-danger"></span>
-                        </div>
-
-                        <div class="form-group itemLogin">
-                            <input asp-for="ConfirmPassword" class="form-control btn btn-outline-light input-sm" placeholder="Digite a confirmação da Senha" />
-                            <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
-                        </div>
-
-                        <div class="form-group item itemLogin">
-                            <input type="submit" value="Registrar" class="btn btn-light btn-block input-sm">
-                        </div>
-                    </form>
+                <div class="form-group itemLogin">
+                    <label asp-for="Email" class="form-label">E-mail</label>
+                    <input asp-for="Email" type="email" autocomplete="email" class="form-control btn btn-outline-light input-sm" placeholder="Digite seu e-mail" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
-                @if (ViewData["messagem"] != null)
-                {
-                    <div class="itemLogin">
-                        <div class="alert alert-danger alert-dismissible fade show alert-size2" role="alert">
-                            @ViewData["messagem"]
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    </div>                   
-                }
-                <hr class="config2" />
-                <blockquote class="itemLogin iconeLoginConfig">
-                    <p>
-                        PARA CADASTRAR NO SISTEMA, ENTRE COM OS SEUS DADOS. CASO POSSUE CADASTRO,
-                        <a href="@Url.Action("login", "Account")" class="anewcolor">CLIQUE AQUI</a>
-                        PARA ACESSAR O SISTEMA.
-                    </p>
-                </blockquote>
+
+                <div class="form-group itemLogin">
+                    <label asp-for="Password" class="form-label">Senha</label>
+                    <input asp-for="Password" type="password" autocomplete="new-password" class="form-control btn btn-outline-light input-sm" placeholder="Digite sua senha" />
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
+
+                <div class="form-group itemLogin">
+                    <label asp-for="ConfirmPassword" class="form-label">Confirmar senha</label>
+                    <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" class="form-control btn btn-outline-light input-sm" placeholder="Confirme sua senha" />
+                    <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                </div>
+
+                <div class="form-group item itemLogin">
+                    <input type="submit" value="Registrar" class="btn btn-light btn-block input-sm">
+                </div>
+            </form>
+        </div>
+        @if (ViewData["messagem"] != null)
+        {
+            <div class="itemLogin">
+                <div class="alert alert-danger alert-dismissible fade show account-validation-message" role="alert">
+                    @ViewData["messagem"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
+                </div>
             </div>
-        </div>        
-    </main>
+        }
+        <hr class="config2" />
+        <blockquote class="itemLogin iconeLoginConfig">
+            <p>
+                Para cadastrar-se, informe seus dados. Caso já possua cadastro,
+                <a asp-controller="Account" asp-action="Login" class="anewcolor">acesse o sistema</a>.
+            </p>
+        </blockquote>
+    </div>
 </div>

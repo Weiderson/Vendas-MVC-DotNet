@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Globalization;
 using System.Net;
@@ -8,45 +9,34 @@ using WebApp.ViewModels;
 
 namespace WebApp.Controllers
 {
+    [Authorize]
     public class VendaAPIController : Controller
     {
         #region SESSÃO DESTINADA A VARIÁVEIS
 
         private readonly Data.AppContext _db;
+        private readonly string apiKey;
 
-        public VendaAPIController(Data.AppContext db)
+        public VendaAPIController(Data.AppContext db, IConfiguration configuration)
         {
             _db = db;
-            SetarVar();
-        }
-
-        public string Site { get; set; }
-
-        public Uri Uri { get; set; }
-
-        public JsonSerializerSettings? Jsonserializersettings { get; set; }
-
-        public void SetarVar()
-        {
-            Site = "site3";
+            apiKey = configuration["ApiSecurity:Key"]
+                ?? throw new InvalidOperationException("ApiSecurity:Key is not configured in User Secrets or environment variables.");
 
             string? local = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
-
-            if (local != null)
-            {
-                if (local == "Producao")
-                    Uri = new Uri("https://localhost:8081/");
-                else
-                    Uri = new Uri("https://localhost:7141/");
-            }
-
-            //https://stackoverflow.com/questions/31813055/how-to-handle-null-empty-values-in-jsonconvert-deserializeobject
+            Uri = string.Equals(local, "Development", StringComparison.OrdinalIgnoreCase)
+                ? new Uri("http://localhost:5152/")
+                : new Uri("https://localhost:8081/");
             Jsonserializersettings = new JsonSerializerSettings
             {
                 NullValueHandling = NullValueHandling.Ignore,
                 MissingMemberHandling = MissingMemberHandling.Ignore
             };
         }
+
+        public Uri Uri { get; }
+
+        public JsonSerializerSettings Jsonserializersettings { get; }
 
         #endregion VARIÁVEIS - SESSÃO DESTINADA A VARIÁVEIS GLOBAIS
 
@@ -61,13 +51,26 @@ namespace WebApp.Controllers
                 using (var client = new HttpClient())
                 {
                     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                    client.DefaultRequestHeaders.Add("X-API-Key", apiKey);
                     client.BaseAddress = Uri;
-                    HttpResponseMessage response = await client.GetAsync("api/v1/venda").ConfigureAwait(true);
-                    if (response.IsSuccessStatusCode)
+                    using HttpResponseMessage response = await client.GetAsync("api/v1/venda").ConfigureAwait(true);
+                    if (!response.IsSuccessStatusCode)
                     {
-                        var result = await response.Content.ReadAsStringAsync();
-                        venda = JsonConvert.DeserializeObject<IEnumerable<VendaVM>>(result, Jsonserializersettings);
+                        return View(
+                            "ErroAPI",
+                            new ErroAPIViewModel
+                            {
+                                Erro = true,
+                                Mensagem = "A API retornou um erro ao carregar as vendas.",
+                                StatusCode = (int)response.StatusCode,
+                                Url = Uri.ToString() + "api/v1/venda",
+                                Site = "API Web"
+                            });
                     }
+
+                    var result = await response.Content.ReadAsStringAsync();
+                    venda = JsonConvert.DeserializeObject<IEnumerable<VendaVM>>(result, Jsonserializersettings)
+                        ?? throw new InvalidDataException("A API retornou uma resposta vazia ou inválida.");
                 }
 
                 var listavenda = venda?.Select(

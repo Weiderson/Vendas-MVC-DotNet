@@ -4,8 +4,8 @@ namespace WebApp.ViewModels
 {
     public class VerifyEmailViewModel
     {
-        [Required(ErrorMessage = "Email is required.")]
-        [EmailAddress]
-        public string Email { get; set; }
+        [Required(ErrorMessage = "Informe seu e-mail.")]
+        [EmailAddress(ErrorMessage = "Informe um endereço de e-mail válido.")]
+        public string Email { get; set; } = string.Empty;
     }
 }

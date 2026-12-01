@@ -1,31 +1,35 @@
 ﻿@using System.Globalization
-@using System.Collections
+@using System.Text.Json
 @model IEnumerable<WebApp.ViewModels.VendedorVM>
 
 @{  
-    ViewBag.Title = "Projeção de vendas por vendedor";
-    
-    var projecao = ViewData["projecao"];    
-    var totalvenda = ViewData["totalvenda"];    
-    int qtdvendedores = (int)ViewData["qtdvendedores"];
+    ViewData["Title"] = "Projeção de vendas por vendedor";
 
-    var listamelhoresvendedores = Model.OrderByDescending(o => o.ValorTotal).Take(5).ToList();  
+    int projecao = (int)(ViewData["projecao"] ?? throw new InvalidOperationException("O valor da projeção não foi informado."));
+    string totalvenda = ViewData["totalvenda"] as string
+        ?? throw new InvalidOperationException("O total de vendas não foi informado.");
+    decimal totalvendaNumerico = (decimal)(ViewData["totalvendaNumerico"] ?? throw new InvalidOperationException("O total numérico de vendas não foi informado."));
+    int qtdvendedores = (int)(ViewData["qtdvendedores"] ?? throw new InvalidOperationException("A quantidade de vendedores não foi informada."));
 
-    int projecaoindividual = qtdvendedores > 0 ? (int)projecao / qtdvendedores : 0;
+    var listamelhoresvendedores = Model.OrderByDescending(o => o.ValorTotal).Take(5).ToList();
 
-    int totalvendacurrency = 0;
-    if (totalvenda != null && int.TryParse(totalvenda.ToString(), NumberStyles.Currency, CultureInfo.CreateSpecificCulture("pt-BR").NumberFormat, out var tvendacurrency))
-    {
-        totalvendacurrency = tvendacurrency;
-    }    
+    int projecaoindividual = qtdvendedores > 0 ? projecao / qtdvendedores : 0;
+
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/datatable/datatables.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/datatable.css" asp-append-version="true" />
 }
 
 <div class="site-container">
 
-    <div id="" class="alert alert-light alert-dismissible fade show alert2" role="alert">
-        <i class="fa-solid fa-bell ifa"></i>&nbsp;&nbsp;
-        <span class="textdot">PROJEÇÃO</span> está conectada diretamente ao banco de dados.
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <div class="alert alert-light alert-dismissible fade show connection-status projection-status" role="status">
+        <span class="connection-status-content">
+            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
+            <span><span class="textdot">PROJEÇÃO</span> está conectada diretamente ao banco de dados.</span>
+        </span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
     </div>
 
     <div class="row">        
@@ -33,7 +37,7 @@
         <div class="col-md-4 mb-4">
             <div class="card">
                 
-                <div class="card-header cardchat bg-opacity-10 text-white">
+                <div class="card-header cardchat bg-opacity-10">
                     <i class="bi bi-cash-coin cardchat"></i> Total Venda Anual
                 </div>
                 
@@ -72,7 +76,7 @@
         <!-- Card 2 -->
         <div class="col-md-4 mb-4">
             <div class="card">
-                <div class="card-header cardchat text-white">
+                <div class="card-header cardchat">
                     <i class="bi bi-bar-chart-line-fill"></i> Análise de dados
                 </div>
                 <div class="card-body">
@@ -83,7 +87,7 @@
         <!-- Card 3 -->
         <div class="col-md-4 mb-4">
             <div class="card">
-                <div class="card-header cardchat text-white">
+                <div class="card-header cardchat">
                     <i class="bi bi-megaphone-fill cardchat"></i> Variáveis
                 </div>
                 <div class="card-body">
@@ -102,30 +106,24 @@
     <div class="card">
         <table id="minhaTabela" class="row-border cell-border compact stripe1 responsive table text-center">
             <thead>
-                <tr>            
-                    <th>            
-                        @Html.DisplayName("ID")            
-                    </th>
-
-                    <th>
+                <tr>
+                    <th scope="col">@Html.DisplayName("ID")</th>
+                    <th scope="col">
                         @Html.DisplayNameFor(model => model.NomeCompleto)
                     </th>
-            
-                    <th>
+                    <th scope="col">
                         @Html.DisplayNameFor(model => model.Email)
                     </th>
-
-                    <th>
+                    <th scope="col">
                         @Html.DisplayNameFor(model => model.Relacionamento)
                     </th>
-
-                    <th colspan="2">
-                        @Html.DisplayNameFor(model => model.ValorTotal)
-                    </th>          
-            
-                    <th class="centerTd">
+                    <th scope="col">Progresso</th>
+                    <th scope="col">Total vendido</th>
+                    <th scope="col" class="centerTd">
                         @Html.DisplayNameFor(model => model.Situacao)
                     </th>
+                    <th scope="col">Detalhes</th>
+                    <th scope="col">Ações</th>
                 </tr>
             </thead>
 
@@ -133,282 +131,240 @@
                 @foreach (var item in Model)
                 {
                     <tr class="tr1">
-                        <td id="idcliente">
+                        <td>
                             @Html.DisplayFor(modelItem => item.Id)
                         </td>
-
                         <td>
-                            @Html.DisplayFor(modelItem => item.NomeCompleto)                    
+                            @Html.DisplayFor(modelItem => item.NomeCompleto)
                         </td>
-           
                         <td>
                             @Html.DisplayFor(modelItem => item.Email)
                         </td>
-               
                         <td>
                             @Html.DisplayFor(modelItem => item.Relacionamento)
                         </td>
-
                         <td>
-                            <progress value="@Html.DisplayFor(modelItem => item.ValorTotal)" max="@projecaoindividual" data-toggle="tooltip" title="@Html.DisplayFor(modelItem => item.Perc)"></progress>
+                            <progress value="@item.ValorTotal.ToString(CultureInfo.InvariantCulture)"
+                                      max="@Math.Max(projecaoindividual, 1)"
+                                      aria-label="Progresso de vendas para @item.NomeCompleto"
+                                      title="@item.Perc"></progress>
                         </td>
-
-                        <td>
+                        <td data-order="@item.ValorTotal.ToString(CultureInfo.InvariantCulture)">
                             @Html.DisplayFor(modelItem => item.ValorTotalCurrency)
                         </td>
-
                         <td class="centerTd">
                             @Html.DisplayFor(modelItem => item.Situacao)
-                        </td>              
-                    </tr>         
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-light btn-sm custom-button det_4"
+                                    data-table-action="details" data-vendedor-id="@item.Id"
+                                    aria-label="Detalhar @item.NomeCompleto" title="Detalhar">
+                                <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-light btn-sm custom-button exc_5"
+                                    data-table-action="delete" data-vendedor-id="@item.Id"
+                                    aria-label="Excluir @item.NomeCompleto" title="Excluir">
+                                <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                    </tr>
                 }
             </tbody>
-        
-            <tfoot>
-            </tfoot>
         </table>
     </div>
 </div>
 
-   @*  <div class="catalog"></div> *@
-    <div class="modal fade card card2" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header"></div>
-                <div class="modal-body" id="DivConteudo">
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-                </div>
-             </div>
-        </div>
-    </div>
-
-    <div class="modal fade card card2" tabindex="-1" id="ModalCorfimaExclusao" aria-labelledby="ConfirmarExclusao" aria-hidden="true">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3 class="modal-title">Apagar registro</h3>
-                </div>
-                <div class="modal-body">
-                    <p>Confirma a exclusao permanente do registro?</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Não</button>
-                    <button type="button" class="btn btn-light" id="confirm-delete-ok">Sim</button>
-                </div>
+<div class="modal fade" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="DetalharRegistro">Detalhes do vendedor</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body" id="DivConteudo" aria-live="polite"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             </div>
         </div>
     </div>
+</div>
+
+<div class="modal fade" tabindex="-1" id="ModalConfirmarExclusao" aria-labelledby="ConfirmarExclusao" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ConfirmarExclusao">Excluir vendedor</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Tem certeza de que deseja excluir este vendedor?</p>
+                <div id="deleteError" class="alert alert-danger d-none mb-0" role="alert"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="confirm-delete-ok">Excluir</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 
-@section scripts {
+@section Scripts {
+    <script src="~/script/datatable/datatables.min.js" asp-append-version="true"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
     <script>
-        let idrow = 0;
-        let url;
-        let local = 'Desenv';
-        let app = 'Site5';
-        let action = 'Index';
-
-        if (local == 'Producao') {
-            url = '/' + app + '/VendedorApp';
-            urlscripts = app;
-        }
-        else if (local == 'Desenv') {
-            url = '/VendedorApp';
-        }
-    
-        $(document).ready(function () {            
-            $.ajax({
-                type: 'GET',
-                url: url + '/' + action,
-                cache: true,
-                success: function (d) {
-                    var table = $('#minhaTabela').dataTable({
-                        responsive: true,
-                        processing: true,
-                        serverSide: false,
-                        paging: true,
-                        info: true,
-                        searching: true,                      
-                        cache: true,
-                        data: d.data,
-                        select: true,
-                        pagingType: 'simple_numbers',
-                        stripeClasses: [],
-                        "lengthMenu": [
-                            [7 ,15, 30, -1],
-                            [7, 15, 30, 'Todos'],
-                        ],
-                        lengthChange: true,
+        $(function () {
+            const table = $('#minhaTabela').DataTable({
+                responsive: true,
+                paging: true,
+                info: true,
+                searching: true,
+                pageLength: 7,
+                lengthMenu: [
+                    [7, 15, 30, -1],
+                    [7, 15, 30, 'Todos']
+                ],
+                layout: {
+                    topStart: {
                         buttons: [
-                            { extend: 'excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel"></i>' },
-                            { extend: 'pdf', className: 'btn btn-primary',  text: '<i class="fa-regular fa-file-pdf"></i>' },
-                            { extend: 'print', className: 'btn btn-primary', text: '<i class="fa-solid fa-print"></i>' }
-                        ],
-                        "aoColumnDefs": [
-                            { "orderable": false, "targets": [5, 6, 7, 8] },
-                            { "orderable": true, "targets": [1, 2, 3, 4] },
-                            { "visible": true, "targets": [ 0, 1, 2, 3, 4, 5, 6, 7, 8] },
-                            { "className": "dt-left", "targets": [0, 1] },
-                            { "className": "dt-center", "targets": [2, 3, 4, 5, 6, 7, 8] }                            
-                        ],
-                        "columns": [
-                              { "data": "Id", "class": "minhaTabelaCelula" },
-                              { "data": "NomeCompleto", "class": "minhaTabelaCelula" },
-                              { "data": "Email", "class": "minhaTabelaCelula" },
-                              { "data": "Relacionamento", "class": "minhaTabelaCelula" },
-                              { "data": "Progresso", "class": "minhaTabelaCelula" },
-                              { "data": "ValorTotal", "class": "minhaTabelaCelula" },
-                              { "data": "Situacao",
-                                "render": function (row, data, dataIndex) {
-                                    if (row == "Regular")
-                                             return '<i data-toggle="tooltip" title="Regular" class="fa-solid fa-circle-check circ_1 minhaTabelaCelula" ></i>';
-                                    else if (row == "Irregular")
-                                               return '<i data-toggle="tooltip" title="Irregular" class="fa-solid fa-circle-xmark circ_2 minhaTabelaCelula" ></i>';
-                                    else
-                                             return '<i data-toggle="tooltip" title="Indefinido" class="fa-solid fa-circle-exclamation circ_3 minhaTabelaCelula" ></i>';
-                                }
-                             },
-                             {
-                                "data": null, class: "center larguraDt",
-                                render: function (data, type, row) {
-                                          return '<button id="bntDetalhar" type="button" data-toggle="tooltip" title="Detalhar" class="btn btn-light btn-sm custom-button minhaTabelaCelula det_4"><i class="fa-regular fa-window-maximize""></i></button>'
-                                }
-                             },                            
-                            {
-                                "data": null, class: "center larguraDt",
-                                render: function (data, type, row) {
-                                          return '<button id="bntExcluir" type="button" data-toggle="tooltip" title="Excluir" class="btn btn-light btn-sm custom-button minhaTabelaCelula exc_5"><i class="fa-regular fa-trash-can"></i></i></button>'
-                                }
-                            }
-                        ],
-                        "order": [[5, 'desc']],
-                        language: {
-                            url: '//cdn.datatables.net/plug-ins/2.1.8/i18n/pt-BR.json'
-                        },
-                        drawCallback: function (settings) {
-                            $('[data-toggle="tooltip"]').tooltip();
-                        }
-                    });
-
-                    table.on('click', 'button', function (e) {
-                        let currentTargetId = (e.currentTarget).id;
-                        idrow = $(this).closest('tr').find('#idcliente').text();                      
-                        if (currentTargetId === 'bntDetalhar') {
-                            var urlinterna = url + "/Details/" + idrow;
-                            $("#DivConteudo").load(urlinterna, function () {
-                                $("#ModalDetalhes").modal("show");
-                                $("#botaoVoltar").hide("show");
-                            })
-                        }
-                        else if (currentTargetId === 'bntExcluir') {                            
-                            $("#ModalCorfimaExclusao").modal("show");
-                        }
-                    });
+                            { extend: 'excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>' },
+                            { extend: 'pdf', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>' },
+                            { extend: 'print', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>' }
+                        ]
+                    }
                 },
-                failure: function (err) {
-                }
-            });
-
-            $('#ModalCorfimaExclusao').find('.modal-footer #confirm-delete-ok').on('click', function () {
-                fDelete(idrow);
-                $('#ModalCorfimaExclusao').modal('hide');
-                return false;
-            });
-            
-            $('#minhaTabela').on('click', 'tr', function () {
-                                                var spanValue = $(this).find('td:eq(5) span:first').text();
-                                                console.log(spanValue);
-            });
-            
-            var projecao = '@ViewData["projecao"]'
-            var totalvenda = '@totalvendacurrency'
-            var ctxStatus = document.getElementById('statusChart').getContext('2d');            
-            var statusChart = new Chart(ctxStatus, {
-                type: 'bar',
-                data: 
-                {                    
-                    labels: [''],
-                
-                    datasets:
-                    [{
-                          label: ['Vendas'],
-                            data: [totalvenda],
-                          backgroundColor: ['rgba(75, 1192, 192, 0.2)' ],
-                            borderColor: ['rgb(75, 1192, 192)'],
-                          borderWidth: 1
-                    },
+                columnDefs: [
+                    { targets: [4, 6, 7, 8], orderable: false },
+                    { targets: [0, 1], className: 'dt-left' },
+                    { targets: [2, 3, 4, 5, 6, 7, 8], className: 'dt-center' },
                     {
-                          label: ['Projeção'],
-                          data: [projecao],
-                              backgroundColor: ['rgba(153, 102, 255, 0.2)'],
-                                borderColor: ['rgb(153, 102, 255)'],
-                          borderWidth: 1
-                    },
-                    {
-                          label: ['Diferença'],
-                            data: [projecao - totalvenda],
-                              backgroundColor: ['rgba(255, 99, 132, 0.2)'],
-                              borderColor: ['rgb(255, 99, 132)'],
-                          borderWidth: 1
-                    }]
-                
-                },           
-                options: 
-                {
-                    responsive: true, 
-                    maintainAspectRatio: false, 
-                    indexAxis: 'y', 
-                    legend: 
-                    {
-                        position: 'top', 
-                        labels: 
-                        {
-                           color: '#333'
-                        }
-                    }   
-                },                
-                scales: 
-                {
-                    x:
-                    {
-                        beginAtZero: true, 
-                            ticks:
-                            {
-                                color: '#333' 
+                        targets: 6,
+                        render: function (value, type) {
+                            const situation = String(value || '').trim();
+                            if (type !== 'display') {
+                                return situation;
                             }
-                    },
-                    y: 
-                    {
-                        ticks: 
-                        {
-                            color: '#333' 
+
+                            if (situation === 'Regular') {
+                                return '<i class="fa-solid fa-circle-check circ_1" aria-hidden="true"></i><span class="visually-hidden">Regular</span>';
+                            }
+                            if (situation === 'Irregular') {
+                                return '<i class="fa-solid fa-circle-xmark circ_2" aria-hidden="true"></i><span class="visually-hidden">Irregular</span>';
+                            }
+                            return '<i class="fa-solid fa-circle-exclamation circ_3" aria-hidden="true"></i><span class="visually-hidden">Indefinido</span>';
                         }
                     }
-                },                
-                animation: 
-                {
-                    duration: 1500, 
-                    easing: 'easeInOutQuad'
+                ],
+                order: [[5, 'desc']],
+                language: {
+                    url: '@Url.Content("~/script/datatable/pt-BR.json")'
                 }
             });
-      });      
 
-        function fDelete(idrow) {
-            $.post('@Url.Action("Delete", "VendedorApp")', { id: idrow }, function(response) {
-                    window.location.href = '@Url.Action("index", "VendedorApp")';
-            })
-            .fail(function(jqxhr, textStatus, errorThrown) {
-                console.error("Erro: " + textStatus + " - " + errorThrown);
+            const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhes'));
+            const deleteModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalConfirmarExclusao'));
+            let selectedVendedorId = null;
 
-                var isUserAuthorized = @User.Identity.IsAuthenticated.ToString().ToLower();
+            table.on('click', 'button[data-table-action="details"]', function () {
+                const vendedorId = $(this).data('vendedor-id');
+                const detailsUrl = '@Url.Action("Details", "VendedorApp")' + '?id=' + encodeURIComponent(vendedorId);
 
-                if (!isUserAuthorized) {
-                       window.location.href = '@Url.Action("login", "Account")';
+                $('#DivConteudo').html('<p role="status">Carregando detalhes...</p>');
+                detailsModal.show();
+                $('#DivConteudo').load(detailsUrl, function (response, status) {
+                    if (status === 'error') {
+                        $('#DivConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes do vendedor. Tente novamente.</div>');
+                    }
+                });
+            });
+
+            table.on('click', 'button[data-table-action="delete"]', function () {
+                selectedVendedorId = $(this).data('vendedor-id');
+                $('#deleteError').addClass('d-none').text('');
+                deleteModal.show();
+            });
+
+            $('#confirm-delete-ok').on('click', function () {
+                if (!selectedVendedorId) {
+                    $('#deleteError').removeClass('d-none').text('Não foi possível identificar o vendedor selecionado.');
+                    return;
+                }
+
+                const confirmButton = $(this).prop('disabled', true);
+                $.post('@Url.Action("Delete", "VendedorApp")', { id: selectedVendedorId })
+                    .done(function () {
+                        window.location.assign('@Url.Action("Index", "VendedorApp")');
+                    })
+                    .fail(function (xhr) {
+                        if (xhr.status === 401 || xhr.status === 403) {
+                            window.location.assign('@Url.Action("Login", "Account")');
+                            return;
+                        }
+
+                        $('#deleteError').removeClass('d-none').text('Não foi possível excluir o vendedor. Tente novamente.');
+                    })
+                    .always(function () {
+                        confirmButton.prop('disabled', false);
+                    });
+            });
+
+            const projectionTotal = @Html.Raw(JsonSerializer.Serialize(projecao));
+            const annualSales = @Html.Raw(JsonSerializer.Serialize(totalvendaNumerico));
+            new Chart(document.getElementById('statusChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['Vendas'],
+                    datasets: [
+                        {
+                            label: 'Vendas',
+                            data: [annualSales],
+                            backgroundColor: 'rgba(75, 119, 192, 0.2)',
+                            borderColor: 'rgb(75, 119, 192)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Projeção',
+                            data: [projectionTotal],
+                            backgroundColor: 'rgba(153, 102, 255, 0.2)',
+                            borderColor: 'rgb(153, 102, 255)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Diferença',
+                            data: [projectionTotal - annualSales],
+                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                            borderColor: 'rgb(255, 99, 132)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { color: '#333' }
+                        },
+                        y: {
+                            ticks: { color: '#333' }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { color: '#333' }
+                        }
+                    },
+                    animation: {
+                        duration: 1500,
+                        easing: 'easeInOutQuad'
+                    }
                 }
             });
-        };
-
+        });
     </script>
 }

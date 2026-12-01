@@ -6,9 +6,12 @@ namespace WebApp.Data
 {
     public class UserContext : IdentityDbContext<Users>
     {
-        public UserContext(DbContextOptions<UserContext> options) : base(options)
+        public UserContext(DbContextOptions options) : base(options)
         {
-            Database.EnsureCreated();
+            if (Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer")
+            {
+                Database.EnsureCreated();
+            }
         }
     }
 }

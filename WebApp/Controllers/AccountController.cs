@@ -1,6 +1,10 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+using System.Net.Mail;
+using System.Text;
 using WebApp.Models;
+using WebApp.Services;
 using WebApp.ViewModels;
 
 namespace WebApp.Controllers
@@ -9,11 +13,19 @@ namespace WebApp.Controllers
     {
         private readonly SignInManager<Users> signInManager;
         private readonly UserManager<Users> userManager;
+        private readonly IResetEmailSender resetEmailSender;
+        private readonly ILogger<AccountController> logger;
 
-        public AccountController(SignInManager<Users> signInManager, UserManager<Users> userManager)
+        public AccountController(
+            SignInManager<Users> signInManager,
+            UserManager<Users> userManager,
+            IResetEmailSender resetEmailSender,
+            ILogger<AccountController> logger)
         {
             this.signInManager = signInManager;
             this.userManager = userManager;
+            this.resetEmailSender = resetEmailSender;
+            this.logger = logger;
         }
 
         public IActionResult Login()
@@ -83,71 +95,115 @@ namespace WebApp.Controllers
             return View(model);
         }
 
+        [HttpGet]
         public IActionResult VerifyEmail()
         { return View(); }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> VerifyEmail(VerifyEmailViewModel model)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                var user = await userManager.FindByNameAsync(model.Email);
-                if (user == null)
+                return View(model);
+            }
+
+            var user = await userManager.FindByEmailAsync(model.Email);
+            if (user != null)
+            {
+                var token = await userManager.GeneratePasswordResetTokenAsync(user);
+                var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+                var resetLink = Url.Action(
+                    nameof(ChangePassword),
+                    "Account",
+                    new { email = model.Email, code },
+                    Request.Scheme);
+
+                if (resetLink == null)
                 {
-                    ModelState.AddModelError(string.Empty, "Something is wrong!");
+                    throw new InvalidOperationException("Não foi possível criar o link de redefinição de senha.");
+                }
+
+                try
+                {
+                    await resetEmailSender.SendPasswordResetAsync(
+                        model.Email,
+                        resetLink,
+                        HttpContext.RequestAborted);
+                }
+                catch (SmtpException ex)
+                {
+                    logger.LogError(ex, "Não foi possível enviar o e-mail de redefinição de senha.");
+                    ModelState.AddModelError(string.Empty, "Não foi possível enviar o e-mail. Tente novamente mais tarde.");
                     return View(model);
                 }
-                else
+                catch (InvalidOperationException ex)
                 {
-                    return RedirectToAction("ChangePassword", "Account", new { username = user.UserName });
+                    logger.LogError(ex, "A configuração de e-mail para redefinição de senha é inválida.");
+                    ModelState.AddModelError(string.Empty, "A recuperação de senha está temporariamente indisponível.");
+                    return View(model);
                 }
             }
-            return View(model);
+
+            TempData["StatusMessage"] =
+                "Se houver uma conta com esse e-mail, enviaremos um link para redefinir sua senha.";
+            return RedirectToAction(nameof(VerifyEmail));
         }
 
-        public IActionResult ChangePassword(string username)
+        [HttpGet]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult ChangePassword(string? email, string? code)
         {
-            if (string.IsNullOrEmpty(username))
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(code))
             {
-                return RedirectToAction("VerifyEmail", "Account");
+                return BadRequest("É necessário usar um link válido de redefinição de senha.");
             }
-            return View(new ChangePasswordViewModel { Email = username });
+
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+            return View(new ChangePasswordViewModel { Email = email, Code = code });
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                var user = await userManager.FindByNameAsync(model.Email);
-                if (user != null)
-                {
-                    var result = await userManager.RemovePasswordAsync(user);
-                    if (result.Succeeded)
-                    {
-                        result = await userManager.AddPasswordAsync(user, model.NewPassword);
-                        return RedirectToAction("Login", "Account");
-                    }
-                    else
-                    {
-                        foreach (var error in result.Errors)
-                        {
-                            ModelState.AddModelError(string.Empty, error.Description);
-                        }
-                        return View(model);
-                    }
-                }
-                else
-                {
-                    ModelState.AddModelError(string.Empty, "Email not found!");
-                    return View(model);
-                }
-            }
-            else
-            {
-                ModelState.AddModelError(string.Empty, "Something went wrong");
                 return View(model);
             }
+
+            var user = await userManager.FindByEmailAsync(model.Email);
+            if (user == null)
+            {
+                ModelState.AddModelError(string.Empty, "O link de redefinição de senha é inválido ou expirou.");
+                return View(model);
+            }
+
+            string token;
+            try
+            {
+                token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(model.Code));
+            }
+            catch (FormatException)
+            {
+                ModelState.AddModelError(string.Empty, "O link de redefinição de senha é inválido ou expirou.");
+                return View(model);
+            }
+
+            var result = await userManager.ResetPasswordAsync(user, token, model.NewPassword);
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, "A nova senha não atende aos requisitos de segurança.");
+                }
+
+                return View(model);
+            }
+
+            TempData["StatusMessage"] = "Sua senha foi redefinida. Agora você já pode entrar no sistema.";
+            return RedirectToAction(nameof(Login));
         }
 
         public async Task<IActionResult> Logout()

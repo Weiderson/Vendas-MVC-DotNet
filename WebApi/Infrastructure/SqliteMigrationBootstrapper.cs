@@ -1,0 +1,107 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+
+namespace WebApi.Infrastructure;
+
+public static class SqliteMigrationBootstrapper
+{
+    private static readonly IReadOnlyDictionary<string, string[]> ExistingSchemaColumns =
+        new Dictionary<string, string[]>
+        {
+            ["Fotos"] = ["Id", "VendedorId", "NomeArquivo", "TipoArquivo", "ConteudoArquivo", "DtInclusao", "DtExclusao"],
+            ["Projecoes"] = ["Id", "Ano", "Valor", "DtInclusao", "DtAlteracao", "DtExclusao"],
+            ["Vendas"] = ["Id", "VendedorId", "Descricao", "Valor", "DtInclusao", "DtAlteracao", "DtExclusao"],
+            ["Vendedores"] = ["Id", "NomeCompleto", "DocumentoTipo", "DocumentoNumero", "Telefone", "Relacionamento", "Situacao", "Email", "DtInclusao", "DtAlteracao", "DtExclusao"]
+        };
+
+    public static void Apply(SqliteContext context)
+    {
+        var migrations = context.Database.GetMigrations().ToArray();
+        if (migrations.Length == 0)
+        {
+            throw new InvalidOperationException("No SQLite migrations were found for SqliteContext.");
+        }
+
+        context.Database.OpenConnection();
+        try
+        {
+            var appliedMigrations = context.Database.GetAppliedMigrations().ToArray();
+            if (appliedMigrations.Length == 0)
+            {
+                var existingTables = ReadBusinessTableNames(context.Database.GetDbConnection());
+                if (existingTables.Count > 0)
+                {
+                    ValidateExistingSchema(context.Database.GetDbConnection(), existingTables);
+                    BaselineExistingDatabase(context, migrations[0]);
+                }
+            }
+        }
+        finally
+        {
+            context.Database.CloseConnection();
+        }
+
+        context.Database.Migrate();
+    }
+
+    private static HashSet<string> ReadBusinessTableNames(DbConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';";
+
+        using var reader = command.ExecuteReader();
+        var tableNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (reader.Read())
+        {
+            tableNames.Add(reader.GetString(0));
+        }
+
+        return tableNames;
+    }
+
+    private static void ValidateExistingSchema(DbConnection connection, HashSet<string> existingTables)
+    {
+        foreach (var (tableName, requiredColumns) in ExistingSchemaColumns)
+        {
+            if (!existingTables.Contains(tableName))
+            {
+                throw new InvalidOperationException(
+                    "The existing SQLite database has tables but does not match the expected business schema. No migration was applied.");
+            }
+
+            using var command = connection.CreateCommand();
+            command.CommandText = $"PRAGMA table_info(\"{tableName}\");";
+
+            using var reader = command.ExecuteReader();
+            var actualColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+            {
+                actualColumns.Add(reader.GetString(1));
+            }
+
+            if (requiredColumns.Any(column => !actualColumns.Contains(column)))
+            {
+                throw new InvalidOperationException(
+                    $"The existing SQLite table '{tableName}' is missing expected columns. No migration was applied.");
+            }
+        }
+    }
+
+    private static void BaselineExistingDatabase(DbContext context, string initialMigration)
+    {
+        var productVersion = typeof(DbContext).Assembly.GetName().Version?.ToString(3)
+            ?? throw new InvalidOperationException("Could not determine the Entity Framework Core version.");
+
+        using var transaction = context.Database.BeginTransaction();
+        context.Database.ExecuteSqlRaw(
+            """
+            CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
+                "MigrationId" TEXT NOT NULL CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY,
+                "ProductVersion" TEXT NOT NULL
+            );
+            """);
+        context.Database.ExecuteSqlInterpolated(
+            $"""INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion") VALUES ({initialMigration}, {productVersion});""");
+        transaction.Commit();
+    }
+}

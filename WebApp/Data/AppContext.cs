@@ -9,7 +9,10 @@ namespace WebApp.Data
     {
         public AppContext(DbContextOptions<AppContext> options) : base(options)
         {
-            Database.EnsureCreated();
+            if (Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer")
+            {
+                Database.EnsureCreated();
+            }
         }
 
         public virtual DbSet<Vendedor> Vendedores { get; set; }

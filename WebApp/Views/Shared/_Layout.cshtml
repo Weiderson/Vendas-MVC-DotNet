@@ -1,17 +1,14 @@
 ﻿<!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - PROJEÇÃO/API VENDA</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/cards.css" />    
-    <link rel="stylesheet" href="~/css/site.css" />    
-    <link rel="stylesheet" href="~/css/datatable/datatables.min.css" />
-    <link rel="stylesheet" href="https://cdn.datatables.net/fixedcolumns/5.0.4/css/fixedColumns.bootstrap5.css" type="text/css" />
-    <link rel="stylesheet" href="~/css/datatable.css" />
+    <link rel="stylesheet" href="~/css/cards.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
     <header>
@@ -19,7 +16,7 @@
             <div class="container-fluid">
                 <a class="navbar-brand text-light text_sh2" asp-area="" asp-controller="Home" asp-action="Index">SISTEMA</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+                        aria-expanded="false" aria-label="Alternar navegação">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse d-sm-inline-flex justify-content-between collapse">
@@ -29,30 +26,26 @@
                         </li>
                         <li class="nav-item">
                             <a class="nav-link text-light text_sh2" asp-area="" asp-controller="VendaAPI" asp-action="Index">API VENDA</a>
-                        </li>                      
-                        <partial name="_LayoutPartial" />
+                        </li>
                     </ul>
+                    <partial name="_LayoutPartial" />
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">       
-        <main role="main" class="pb-3">            
+    <div class="container page-content">
+        <main id="main-content" role="main" class="pb-3">
             @RenderBody()
         </main>
     </div>
-    <footer class="border-top footer text-muted fixed-bottom">
-        <div class="container">
-            &copy; 2025 - PROJEÇÃO/API VENDA - <a class="text-light text_sh2" asp-area="MyFeature" asp-page="/About">SOBRE O AUTOR</a>
+    <footer class="border-top footer text-muted">
+        <div class="container text-center">
+            &copy; @DateTime.Now.Year - PROJEÇÃO/API VENDA - <a class="text-light text_sh2" asp-area="MyFeature" asp-page="/About">SOBRE O AUTOR</a>
         </div>
     </footer>
     <script type="importmap"></script>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js"></script>
-    <script src="~/script/datatable/datatables.min.js"></script>
-    <script src="https://cdn.datatables.net/fixedcolumns/5.0.4/js/fixedColumns.bootstrap5.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

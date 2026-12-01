@@ -1,10 +1,3 @@
-﻿.blockquote-text {
-    float: right;
-    width: 30%;
-    background-color: #ddd;
-    border-right: dashed 5px #66607d;
-}
-
 .itemLogin {
     margin: 0px 0px 10px 0px;
 }
@@ -18,9 +11,10 @@
 
 .iconeLoginConfig {
     padding: 0px 0px 0px 0px;
-    font-weight: 400;
-    font-size: 0.775em;
-    color: #514a7f;
+    font-weight: 500;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: #3f3772;
 }
 
 hr.config1 {
@@ -33,19 +27,9 @@ hr.config2 {
     margin: 27px 0px 10px 0px;
 }
 
-.text_sh1 {
-    color: white;
-    text-shadow: 2px 2px 2px white, 0 0 2px white, 0 0 2px blue;
-}
-
 .text_sh2 {
     color: #3f3772 !important;
     text-shadow: 2px 2px 2px white, 0 0 1px white, 0 0 1px #3f3772;
-}
-
-.text_sh3 {
-    color: white;
-    text-shadow: 2px 2px 2px white, 0 0 1px white, 0 0 1px blue;
 }
 
 .text_sh4 {
@@ -54,74 +38,93 @@ hr.config2 {
 }
 
 .input-sm {
-    width: 89%;
-    height: 73%;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.6rem 0.8rem;
 }
 
 .margi-init {
-    margin-top: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 190px);
+    padding: 16px 0;
 }
 
-.alert-size2 {
-    width: 89%;
-    height: 65%;
-    font: 500 13px/1.5 "Poppins", sans-serif;
-    margin-left: 16px;
-    align-content: center;
+.account-card {
+    width: 100%;
+    max-width: 400px;
+    padding: 20px 24px;
+    background-color: transparent;
+    opacity: 1;
+}
+
+.account-card .btn-light {
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.account-card .account-status-message,
+.account-card .account-validation-message {
+    width: 100%;
+    height: auto !important;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
     color: #2d298e;
+    background-color: #eef4ff;
+    border: 1px solid #d5def6;
+    line-height: 1.45;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
-@media screen and (max-width: 1200px) {
-    .alert-size2 {
-        width: 89%;
-        height: 65%;
-        font: 500 11px/1.5 "Poppins", sans-serif;
-        margin-left: 10px;
-        align-content: center;
-        color: #2d298e;
+.account-card .account-validation-message.alert-danger {
+    color: #7c1818;
+    background-color: #fff0f0;
+    border-color: #f1cccc;
+}
+
+.account-card .account-validation-message.validation-summary-valid {
+    display: none;
+}
+
+.account-card .form-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: #3f3772;
+    font-weight: 600;
+    text-align: left;
+}
+
+.account-card .field-validation-error {
+    display: block;
+    margin-top: 0.25rem;
+    text-align: left;
+}
+
+.register-card {
+    padding-top: 16px;
+    padding-bottom: 16px;
+}
+
+.register-card hr.config1 {
+    margin-bottom: 20px;
+}
+
+.register-card hr.config2 {
+    margin-top: 12px;
+    margin-bottom: 6px;
+}
+
+@media screen and (max-width: 576px) {
+    .margi-init {
+        min-height: calc(100vh - 150px);
+    }
+
+    .account-card {
+        padding: 16px;
     }
 }
-
-@media screen and (max-width: 992px) {
-    .alert-size2 {
-        width: 89%;
-        height: 65%;
-        font: 500 10px/1.5 "Poppins", sans-serif;
-        margin-left: 5px;
-        align-content: center;
-        color: #2d298e;
-    }
-}
-
-@media screen and (max-width: 800px) {
-    .alert-size2 {
-        width: 69%;
-        height: 65%;
-        font: 200 11px/1.5 "Poppins", sans-serif;
-        margin-left: 5px;
-        align-content: center;
-        color: #2d298e;
-    }
-}
-
-
-@media screen and (max-width: 600px) {
-    .alert-size2 {
-        width: 90%;
-        height: 65%;
-        font: 200 11px/1.5 "Poppins", sans-serif;
-        margin-left: 5px;
-        align-content: center;
-        color: #2d298e;
-    }
-}
-
-@media screen and (max-width: 450px) {
-    .alert-size2 {
-        display: nome;
-    }
-}
-
 
 .btn-outline-light {
     --bs-btn-color: #514a7f;
@@ -135,21 +138,11 @@ hr.config2 {
     --bs-btn-hover-color: #f8f8f8;
 }
 
-.anewcolor {
-    color: #93a7f8;
-}
-
 .field-validation-error {
-    font-size: 0.915em;
+    font-size: 0.875rem;
 }
 
     .form-group .error-message {
         color: red;
         font-size: 0.8em;
     }
-
-.alielem {
-    align-items: center;
-    text-align: center;
-    align-content: center;
-}

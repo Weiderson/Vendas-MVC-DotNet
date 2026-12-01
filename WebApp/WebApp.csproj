@@ -9,14 +9,8 @@
     <Description>Sistema Web com  acesso a WebApi</Description>
     <PackageIcon>icon2.png</PackageIcon>
     <SonarQubeExclude>True</SonarQubeExclude>
+    <UserSecretsId>cbc1ab0f-152f-4a18-bdd4-d7c5976c8ef8</UserSecretsId>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Content Remove="Views\Account\Login0.cshtml" />
-    <Content Remove="Views\Account\Login1.cshtml" />
-    <Content Remove="Views\Account\Register1.cshtml" />
-    <Content Remove="Views\VendaApi\Details.cshtml" />
-  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.5" />
@@ -25,13 +19,13 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.5" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.5" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.5">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="ServiceStack.Text" Version="8.8.0" />
   </ItemGroup>
 
   <ItemGroup>

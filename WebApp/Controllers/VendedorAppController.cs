@@ -9,7 +9,7 @@ using HttpPostAttribute = Microsoft.AspNetCore.Mvc.HttpPostAttribute;
 
 namespace WebApp.Controllers
 {
-    //[Authorize]
+    [Authorize]
     public class VendedorAppController : Controller
     {
         #region SESSÃO DESTINADA A VARIÁVEIS
@@ -19,30 +19,6 @@ namespace WebApp.Controllers
         public VendedorAppController(Data.AppContext db)
         {
             _db = db;
-            SetarVar();
-        }
-
-        public string Site { get; set; }
-
-        public Uri Uri { get; set; }
-
-        public double Totalvendaanual { get; set; }
-        public double? ValorTotalSum { get; private set; }
-
-        public void SetarVar()
-        {
-            Site = "site3";
-
-            string? local = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
-
-            if (local == "Producao")
-            {
-                Uri = new Uri("https://localhost:8081/");
-            }
-            else
-            {
-                Uri = new Uri("https://localhost:7141/");
-            }
         }
 
         #endregion SESSÃO DESTINADA A VARIÁVEIS
@@ -87,6 +63,7 @@ namespace WebApp.Controllers
   var totalvendaanual = ListaVendedoresOtimiz.Sum(v => v.ValorTotal);
 
   ViewData["totalvenda"] = string.Format(new CultureInfo("pt-BR", false), "{0:c0}", totalvendaanual);
+  ViewData["totalvendaNumerico"] = totalvendaanual;
   ViewData["projecao"] = Convert.ToInt32(projecao);
   ViewData["qtdvendedores"] = qtdvendedores;
 
@@ -107,8 +84,18 @@ namespace WebApp.Controllers
 
             if (foto != null)
             {
-                ViewBag.Base64String = "data:image/png;base64," +
-                    Convert.ToBase64String(foto.ConteudoArquivo, 0, foto.ConteudoArquivo.Length);
+                var contentType = foto.TipoArquivo switch
+                {
+                    "image/png" => "image/png",
+                    "image/jpeg" => "image/jpeg",
+                    _ => null
+                };
+
+                if (contentType != null)
+                {
+                    ViewBag.Base64String = $"data:{contentType};base64," +
+                        Convert.ToBase64String(foto.ConteudoArquivo);
+                }
             }
             return PartialView(@"~/Views/VendedorApp/Details.cshtml", vendedor);
         }
