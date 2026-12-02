@@ -10,10 +10,16 @@
         ?? throw new InvalidOperationException("O total de vendas não foi informado.");
     decimal totalvendaNumerico = (decimal)(ViewData["totalvendaNumerico"] ?? throw new InvalidOperationException("O total numérico de vendas não foi informado."));
     int qtdvendedores = (int)(ViewData["qtdvendedores"] ?? throw new InvalidOperationException("A quantidade de vendedores não foi informada."));
+    bool incluirInativos = (bool)(ViewData["IncluirInativos"] ?? false);
 
-    var listamelhoresvendedores = Model.OrderByDescending(o => o.ValorTotal).Take(5).ToList();
+    var listamelhoresvendedores = Model
+        .Where(v => v.DtExclusao == null)
+        .OrderByDescending(o => o.ValorTotal)
+        .Take(5)
+        .ToList();
 
     int projecaoindividual = qtdvendedores > 0 ? projecao / qtdvendedores : 0;
+    string projecaoindividualCurrency = string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecaoindividual);
 
 }
 
@@ -37,38 +43,23 @@
         <div class="col-md-4 mb-4">
             <div class="card">
                 
-                <div class="card-header cardchat bg-opacity-10">
+                <div class="card-header cardchat bg-opacity-10 text-start">
                     <i class="bi bi-cash-coin cardchat"></i> Total Venda Anual
                 </div>
                 
                 <div class="card-body">   
 
-                    <h3 class="font-venda">@totalvenda</h3>
+                    <h3 id="totalVendasAtivas" class="font-venda text-start">@totalvenda</h3>
                     <hr>
-                    <h5>Melhores Desempenhos:</h5>                   
-
-                    @foreach (var item in listamelhoresvendedores.Select((value, i) => new { i, value }))
+                    <h5 class="text-start">Melhores Desempenhos:</h5>
+                    <div id="melhoresDesempenhos">
+                    @foreach (var item in listamelhoresvendedores
+                        .Where(v => v.ValorTotal > 0)
+                        .Select((value, index) => new { index, value }))
                     {
-                        var value = item.value;
-                        var index = item.i;
-                        
-                         if (index == 0 && Convert.ToDecimal(value.ValorTotal) > 0)
-                        {
-                            <p>1° @value.NomeCompleto : <span class="font-venda">@value.ValorTotalCurrency</span></p>
-                        }
-                        if (index == 1 && Convert.ToDecimal(value.ValorTotal) > 0)
-                        {
-                            <p>2° @value.NomeCompleto : <span class="font-venda">@value.ValorTotalCurrency</span></p>
-                        }
-                        if (index == 2 && Convert.ToDecimal(value.ValorTotal) > 0)
-                        {
-                            <p>3° @value.NomeCompleto : <span class="font-venda">@value.ValorTotalCurrency</span></p>
-                        }
-                        if (index == 3 && Convert.ToDecimal(value.ValorTotal) > 0)
-                        {
-                            <p>4° @value.NomeCompleto : <span class="font-venda">@value.ValorTotalCurrency</span></p>
-                        }
-                    }              
+                        <p>@(item.index + 1)° @item.value.NomeCompleto : <span class="font-venda">@item.value.ValorTotalCurrency</span></p>
+                    }
+                    </div>
                     <hr>
                 </div>
             </div>
@@ -86,7 +77,7 @@
         </div>        
         <!-- Card 3 -->
         <div class="col-md-4 mb-4">
-            <div class="card">
+            <div class="card text-end">
                 <div class="card-header cardchat">
                     <i class="bi bi-megaphone-fill cardchat"></i> Variáveis
                 </div>
@@ -94,7 +85,7 @@
                     <h5>Projeção</h5>
                     <p><span class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecao))</span></p>
                     <h5>Projeção Individual</h5>
-                    <p><span class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecaoindividual))</span></p>
+                    <p><span id="projecaoIndividual" class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecaoindividual))</span></p>
                     <hr>
                     <p class="var2">¹ Projeção: Previsão para vendas totais.</p>
                     <p class="var2">² Projeção Individual: Previsão para vendas por vendedor.</p>
@@ -105,9 +96,18 @@
     <br />
     <div class="card">
         <div class="card-header">
-            <h2 class="h5 fw-normal mb-0">Progresso de Vendas por Vendedor</h2>
+            <h2 class="h5 fw-normal mb-0 page-section-title">Progresso de Vendas por Vendedor</h2>
         </div>
-        <table id="minhaTabela" class="row-border cell-border compact stripe1 responsive table text-center">
+        <form id="inactiveSellerFilter" method="get" action="@Url.Action("Index", "VendedorApp")"
+              class="inactive-seller-filter">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="incluirInativos" name="incluirInativos"
+                       value="true" checked="@(incluirInativos ? "checked" : null)" />
+                <label class="form-check-label" for="incluirInativos">Exibir inativos</label>
+            </div>
+        </form>
+        <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-center">
+            <caption class="visually-hidden">Progresso de vendas e ações disponíveis para cada vendedor</caption>
             <thead>
                 <tr>
                     <th scope="col">@Html.DisplayName("ID")</th>
@@ -147,13 +147,18 @@
                             @Html.DisplayFor(modelItem => item.Relacionamento)
                         </td>
                         <td>
-                            <progress value="@item.ValorTotal.ToString(CultureInfo.InvariantCulture)"
+                            <div class="progress-with-label">
+                                <progress value="@(projecaoindividual > 0 ? item.ValorTotal.ToString(CultureInfo.InvariantCulture) : "0")"
                                       max="@Math.Max(projecaoindividual, 1)"
                                       aria-label="Progresso de vendas para @item.NomeCompleto"
+                                      aria-valuetext="@item.Perc"
                                       title="@item.Perc"></progress>
+                                <span class="progress-label" aria-hidden="true">@item.Perc</span>
+                            </div>
                         </td>
-                        <td data-order="@item.ValorTotal.ToString(CultureInfo.InvariantCulture)">
-                            @Html.DisplayFor(modelItem => item.ValorTotalCurrency)
+                        <td data-order="@item.ValorTotal.ToString(CultureInfo.InvariantCulture)"
+                            aria-label="Vendido @item.ValorTotalCurrency de projeção individual @projecaoindividualCurrency">
+                            @item.ValorTotalCurrency / @projecaoindividualCurrency
                         </td>
                         <td class="centerTd">
                             @Html.DisplayFor(modelItem => item.Situacao)
@@ -166,11 +171,22 @@
                             </button>
                         </td>
                         <td>
-                            <button type="button" class="btn btn-light btn-sm custom-button exc_5"
-                                    data-table-action="delete" data-vendedor-id="@item.Id"
-                                    aria-label="Excluir @item.NomeCompleto" title="Excluir">
-                                <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
-                            </button>
+                            @if (item.DtExclusao == null)
+                            {
+                                <button type="button" class="btn btn-light btn-sm custom-button exc_5"
+                                        data-table-action="delete" data-vendedor-id="@item.Id"
+                                        aria-label="Inativar @item.NomeCompleto" title="Inativar">
+                                    <i class="fa-solid fa-user-slash" aria-hidden="true"></i>
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-light btn-sm custom-button reactivate-vendor-button"
+                                        data-table-action="reactivate" data-vendedor-id="@item.Id"
+                                        aria-label="Reativar @item.NomeCompleto" title="Reativar">
+                                    <i class="fa-solid fa-user-check" aria-hidden="true"></i>
+                                </button>
+                            }
                         </td>
                     </tr>
                 }
@@ -179,35 +195,49 @@
     </div>
 </div>
 
-<div class="modal fade" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+<div class="modal fade vendedor-modal" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg vendedor-details-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title fs-5" id="DetalharRegistro">Detalhes do vendedor</h2>
+                <h2 class="modal-title fs-5" id="DetalharRegistro">
+                    <i class="fa-regular fa-address-card" aria-hidden="true"></i>
+                    Detalhes do vendedor
+                </h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body" id="DivConteudo" aria-live="polite"></div>
-            <div class="modal-footer">
+            <div class="modal-footer vendedor-modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             </div>
         </div>
     </div>
 </div>
 
-<div class="modal fade" tabindex="-1" id="ModalConfirmarExclusao" aria-labelledby="ConfirmarExclusao" aria-hidden="true">
-    <div class="modal-dialog">
+<div class="modal fade vendedor-modal" tabindex="-1" id="ModalConfirmarStatus" aria-labelledby="ConfirmarStatus" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered vendedor-confirm-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title fs-5" id="ConfirmarExclusao">Excluir vendedor</h2>
+                <h2 class="modal-title fs-5" id="ConfirmarStatus">
+                    <i class="fa-solid fa-user-slash status-action-icon" aria-hidden="true"></i>
+                    <span id="status-action-title">Inativar vendedor</span>
+                </h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
-                <p>Tem certeza de que deseja excluir este vendedor?</p>
+                <div id="vendedorActionAntiForgeryToken" hidden>
+                    @Html.AntiForgeryToken()
+                </div>
+                <div class="vendedor-confirm-message">
+                    <span id="status-action-icon-container" class="vendedor-confirm-icon" aria-hidden="true">
+                        <i class="fa-solid fa-user-slash status-action-icon"></i>
+                    </span>
+                    <p id="status-action-message">O vendedor será inativado. As vendas já registradas serão mantidas no histórico.</p>
+                </div>
                 <div id="deleteError" class="alert alert-danger d-none mb-0" role="alert"></div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer vendedor-modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-danger" id="confirm-delete-ok">Excluir</button>
+                <button type="button" class="btn btn-warning" id="confirm-status-ok">Inativar</button>
             </div>
         </div>
     </div>
@@ -219,6 +249,10 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
     <script>
         $(function () {
+            $('#incluirInativos').on('change', function () {
+                this.form.submit();
+            });
+
             const table = $('#minhaTabela').DataTable({
                 responsive: true,
                 paging: true,
@@ -232,9 +266,9 @@
                 layout: {
                     topStart: {
                         buttons: [
-                            { extend: 'excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>' },
-                            { extend: 'pdf', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>' },
-                            { extend: 'print', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>' }
+                            { extend: 'excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
+                            { extend: 'pdf', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
+                            { extend: 'print', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } }
                         ]
                     }
                 },
@@ -250,25 +284,41 @@
                                 return situation;
                             }
 
-                            if (situation === 'Regular') {
-                                return '<i class="fa-solid fa-circle-check circ_1" aria-hidden="true"></i><span class="visually-hidden">Regular</span>';
+                            const normalizedSituation = situation.toLocaleLowerCase('pt-BR');
+                            if (normalizedSituation === 'regular' || normalizedSituation === 'ativo') {
+                                const label = normalizedSituation === 'ativo' ? 'Ativo' : 'Regular';
+                                return `<i class="fa-solid fa-circle-check circ_1" aria-hidden="true"></i><span class="visually-hidden">${label}</span>`;
                             }
-                            if (situation === 'Irregular') {
-                                return '<i class="fa-solid fa-circle-xmark circ_2" aria-hidden="true"></i><span class="visually-hidden">Irregular</span>';
+                            if (normalizedSituation === 'inativo') {
+                                return '<i class="fa-solid fa-circle-xmark circ_2" aria-hidden="true"></i><span class="visually-hidden">Inativo</span>';
                             }
-                            return '<i class="fa-solid fa-circle-exclamation circ_3" aria-hidden="true"></i><span class="visually-hidden">Indefinido</span>';
+                            if (normalizedSituation === 'irregular') {
+                                return '<span class="situation-irregular" role="img" aria-label="Irregular"><i class="fa-solid fa-circle" aria-hidden="true"></i><span class="situation-irregular-mark" aria-hidden="true">-</span></span>';
+                            }
+                            return '<i class="fa-solid fa-circle-exclamation circ_3" aria-hidden="true"></i><span class="visually-hidden">Situação não reconhecida</span>';
                         }
                     }
                 ],
                 order: [[5, 'desc']],
+                initComplete: function () {
+                    const container = this.api().table().container();
+                    const search = container.querySelector('.dt-search');
+                    const inactiveSellerFilter = document.getElementById('inactiveSellerFilter');
+                    if (search && inactiveSellerFilter) {
+                        search.prepend(inactiveSellerFilter);
+                    }
+                },
                 language: {
                     url: '@Url.Content("~/script/datatable/pt-BR.json")'
                 }
             });
 
             const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhes'));
-            const deleteModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalConfirmarExclusao'));
+            const statusModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalConfirmarStatus'));
             let selectedVendedorId = null;
+            let selectedVendedorAtivo = false;
+            const antiForgeryToken = document.querySelector(
+                '#vendedorActionAntiForgeryToken input[name="__RequestVerificationToken"]').value;
 
             table.on('click', 'button[data-table-action="details"]', function () {
                 const vendedorId = $(this).data('vendedor-id');
@@ -283,22 +333,56 @@
                 });
             });
 
-            table.on('click', 'button[data-table-action="delete"]', function () {
+            table.on('click', 'button[data-table-action="delete"], button[data-table-action="reactivate"]', function () {
                 selectedVendedorId = $(this).data('vendedor-id');
+                selectedVendedorAtivo = $(this).data('table-action') === 'reactivate';
                 $('#deleteError').addClass('d-none').text('');
-                deleteModal.show();
+                configureStatusConfirmation(selectedVendedorAtivo);
+                statusModal.show();
             });
 
-            $('#confirm-delete-ok').on('click', function () {
+            $('#confirm-status-ok').on('click', function () {
                 if (!selectedVendedorId) {
                     $('#deleteError').removeClass('d-none').text('Não foi possível identificar o vendedor selecionado.');
                     return;
                 }
 
                 const confirmButton = $(this).prop('disabled', true);
-                $.post('@Url.Action("Delete", "VendedorApp")', { id: selectedVendedorId })
-                    .done(function () {
-                        window.location.assign('@Url.Action("Index", "VendedorApp")');
+                const statusUrl = selectedVendedorAtivo
+                    ? '@Url.Action("Reactivate", "VendedorApp")'
+                    : '@Url.Action("Delete", "VendedorApp")';
+                const actionError = selectedVendedorAtivo
+                    ? 'Não foi possível reativar o vendedor. Tente novamente.'
+                    : 'Não foi possível inativar o vendedor. Tente novamente.';
+                $.ajax({
+                    url: statusUrl,
+                    type: 'POST',
+                    dataType: 'json',
+                    data: {
+                        __RequestVerificationToken: antiForgeryToken,
+                        id: selectedVendedorId,
+                        incluirInativos: $('#incluirInativos').is(':checked')
+                    }
+                })
+                    .done(function (result) {
+                        if (!result || !Array.isArray(result.vendedores)) {
+                            $('#deleteError').removeClass('d-none').text('A resposta do servidor não pôde ser processada. Atualize a página e tente novamente.');
+                            return;
+                        }
+
+                        table.clear();
+                        table.rows.add(result.vendedores.map(function (vendedor) {
+                            return createVendedorRow(vendedor, result);
+                        }));
+                        const pageInfo = table.page.info();
+                        if (pageInfo.pages > 0 && pageInfo.page >= pageInfo.pages) {
+                            table.page(pageInfo.pages - 1);
+                        }
+
+                        table.draw(false);
+                        updateDashboard(result);
+                        statusModal.hide();
+                        selectedVendedorId = null;
                     })
                     .fail(function (xhr) {
                         if (xhr.status === 401 || xhr.status === 403) {
@@ -306,7 +390,7 @@
                             return;
                         }
 
-                        $('#deleteError').removeClass('d-none').text('Não foi possível excluir o vendedor. Tente novamente.');
+                        $('#deleteError').removeClass('d-none').text(actionError);
                     })
                     .always(function () {
                         confirmButton.prop('disabled', false);
@@ -315,7 +399,9 @@
 
             const projectionTotal = @Html.Raw(JsonSerializer.Serialize(projecao));
             const annualSales = @Html.Raw(JsonSerializer.Serialize(totalvendaNumerico));
-            new Chart(document.getElementById('statusChart'), {
+            const salesDifference = annualSales - projectionTotal;
+            let salesChart;
+            salesChart = new Chart(document.getElementById('statusChart'), {
                 type: 'bar',
                 data: {
                     labels: ['Vendas'],
@@ -335,10 +421,10 @@
                             borderWidth: 1
                         },
                         {
-                            label: 'Diferença',
-                            data: [projectionTotal - annualSales],
-                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
-                            borderColor: 'rgb(255, 99, 132)',
+                            label: getDifferenceLabel(salesDifference),
+                            data: [Math.abs(salesDifference)],
+                            backgroundColor: getDifferenceColor(salesDifference).background,
+                            borderColor: getDifferenceColor(salesDifference).border,
                             borderWidth: 1
                         }
                     ]
@@ -359,6 +445,7 @@
                     plugins: {
                         legend: {
                             position: 'top',
+                            align: 'start',
                             labels: { color: '#333' }
                         }
                     },
@@ -368,6 +455,168 @@
                     }
                 }
             });
+
+            function createVendedorRow(vendedor, painel) {
+                const row = document.createElement('tr');
+                row.className = 'tr1';
+
+                function addTextCell(value) {
+                    const cell = document.createElement('td');
+                    cell.textContent = value == null ? '' : String(value);
+                    row.appendChild(cell);
+                    return cell;
+                }
+
+                addTextCell(vendedor.id);
+                addTextCell(vendedor.nomeCompleto);
+                addTextCell(vendedor.email);
+                addTextCell(vendedor.relacionamento);
+
+                const progressCell = document.createElement('td');
+                const progressWrapper = document.createElement('div');
+                progressWrapper.className = 'progress-with-label';
+                const progress = document.createElement('progress');
+                const individualProjection = Number(painel.projecaoIndividual);
+                progress.value = individualProjection > 0 ? Number(vendedor.valorTotal) : 0;
+                progress.max = Math.max(individualProjection, 1);
+                progress.setAttribute('aria-label', `Progresso de vendas para ${vendedor.nomeCompleto}`);
+                progress.setAttribute('aria-valuetext', vendedor.perc);
+                progress.title = vendedor.perc;
+                const progressLabel = document.createElement('span');
+                progressLabel.className = 'progress-label';
+                progressLabel.setAttribute('aria-hidden', 'true');
+                progressLabel.textContent = vendedor.perc;
+                progressWrapper.appendChild(progress);
+                progressWrapper.appendChild(progressLabel);
+                progressCell.appendChild(progressWrapper);
+                row.appendChild(progressCell);
+
+                const totalCell = addTextCell(
+                    `${vendedor.valorTotalCurrency} / ${painel.projecaoIndividualCurrency}`);
+                totalCell.dataset.order = String(vendedor.valorTotal);
+                totalCell.setAttribute(
+                    'aria-label',
+                    `Vendido ${vendedor.valorTotalCurrency} de projeção individual ${painel.projecaoIndividualCurrency}`);
+
+                const situationCell = addTextCell(vendedor.situacao);
+                situationCell.className = 'centerTd';
+
+                const detailsCell = document.createElement('td');
+                const detailsButton = document.createElement('button');
+                detailsButton.type = 'button';
+                detailsButton.className = 'btn btn-light btn-sm custom-button det_4';
+                detailsButton.dataset.tableAction = 'details';
+                detailsButton.dataset.vendedorId = String(vendedor.id);
+                detailsButton.setAttribute('aria-label', `Detalhar ${vendedor.nomeCompleto}`);
+                detailsButton.title = 'Detalhar';
+                detailsButton.innerHTML = '<i class="fa-regular fa-window-maximize" aria-hidden="true"></i>';
+                detailsCell.appendChild(detailsButton);
+                row.appendChild(detailsCell);
+
+                const actionsCell = document.createElement('td');
+                if (vendedor.inativo) {
+                    const reactivateButton = document.createElement('button');
+                    reactivateButton.type = 'button';
+                    reactivateButton.className = 'btn btn-light btn-sm custom-button reactivate-vendor-button';
+                    reactivateButton.dataset.tableAction = 'reactivate';
+                    reactivateButton.dataset.vendedorId = String(vendedor.id);
+                    reactivateButton.setAttribute('aria-label', `Reativar ${vendedor.nomeCompleto}`);
+                    reactivateButton.title = 'Reativar';
+                    reactivateButton.innerHTML = '<i class="fa-solid fa-user-check" aria-hidden="true"></i>';
+                    actionsCell.appendChild(reactivateButton);
+                } else {
+                    const inactivateButton = document.createElement('button');
+                    inactivateButton.type = 'button';
+                    inactivateButton.className = 'btn btn-light btn-sm custom-button exc_5';
+                    inactivateButton.dataset.tableAction = 'delete';
+                    inactivateButton.dataset.vendedorId = String(vendedor.id);
+                    inactivateButton.setAttribute('aria-label', `Inativar ${vendedor.nomeCompleto}`);
+                    inactivateButton.title = 'Inativar';
+                    inactivateButton.innerHTML = '<i class="fa-solid fa-user-slash" aria-hidden="true"></i>';
+                    actionsCell.appendChild(inactivateButton);
+                }
+                row.appendChild(actionsCell);
+
+                return row;
+            }
+
+            function configureStatusConfirmation(reativar) {
+                const action = reativar
+                    ? {
+                        title: 'Reativar vendedor',
+                        message: 'O vendedor voltará a aparecer entre os ativos. Os dados e vendas existentes serão preservados.',
+                        button: 'Reativar',
+                        icon: 'fa-user-check'
+                    }
+                    : {
+                        title: 'Inativar vendedor',
+                        message: 'O vendedor será inativado. As vendas já registradas serão mantidas no histórico.',
+                        button: 'Inativar',
+                        icon: 'fa-user-slash'
+                    };
+
+                $('#status-action-title').text(action.title);
+                $('#status-action-message').text(action.message);
+                $('.status-action-icon')
+                    .toggleClass('fa-user-check', reativar)
+                    .toggleClass('fa-user-slash', !reativar);
+                $('#status-action-icon-container').toggleClass('is-reactivation', reativar);
+                $('#confirm-status-ok')
+                    .text(action.button)
+                    .toggleClass('btn-success', reativar)
+                    .toggleClass('btn-warning', !reativar);
+            }
+
+            function getDifferenceColor(value) {
+                return value >= 0
+                    ? { background: 'rgba(75, 192, 120, 0.2)', border: 'rgb(75, 192, 120)' }
+                    : { background: 'rgba(255, 99, 132, 0.2)', border: 'rgb(255, 99, 132)' };
+            }
+
+            function getDifferenceLabel(value) {
+                if (value === 0) {
+                    return 'Diferença (vendas iguais à projeção)';
+                }
+
+                return value < 0
+                    ? 'Diferença (vendas abaixo da projeção)'
+                    : 'Diferença (vendas acima da projeção)';
+            }
+
+            function updateDashboard(painel) {
+                document.getElementById('totalVendasAtivas').textContent = painel.totalVendasAtivasCurrency;
+                document.getElementById('projecaoIndividual').textContent = painel.projecaoIndividualCurrency;
+
+                const bestSellers = document.getElementById('melhoresDesempenhos');
+                while (bestSellers.firstChild) {
+                    bestSellers.removeChild(bestSellers.firstChild);
+                }
+
+                painel.vendedores
+                    .filter(vendedor => !vendedor.inativo && Number(vendedor.valorTotal) > 0)
+                    .sort((left, right) => Number(right.valorTotal) - Number(left.valorTotal))
+                    .slice(0, 4)
+                    .forEach((vendedor, index) => {
+                        const line = document.createElement('p');
+                        line.appendChild(document.createTextNode(
+                            `${index + 1}° ${vendedor.nomeCompleto} : `));
+                        const amount = document.createElement('span');
+                        amount.className = 'font-venda';
+                        amount.textContent = vendedor.valorTotalCurrency;
+                        line.appendChild(amount);
+                        bestSellers.appendChild(line);
+                    });
+
+                const annualSales = Number(painel.totalVendasAtivas);
+                const salesDifference = annualSales - Number(painel.projecao);
+                const differenceColor = getDifferenceColor(salesDifference);
+                salesChart.data.datasets[0].data = [annualSales];
+                salesChart.data.datasets[2].data = [Math.abs(salesDifference)];
+                salesChart.data.datasets[2].label = getDifferenceLabel(salesDifference);
+                salesChart.data.datasets[2].backgroundColor = differenceColor.background;
+                salesChart.data.datasets[2].borderColor = differenceColor.border;
+                salesChart.update();
+            }
         });
     </script>
 }

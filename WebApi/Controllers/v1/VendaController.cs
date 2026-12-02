@@ -32,7 +32,8 @@ namespace WebApi.Controllers.v1
                 _logger.Log(LogLevel.Information, "Buscando registros.");
 
                 var _vendas = (from v in _db.Vendas
-                               join ve in _db.Vendedores on v.VendedorId equals ve.Id where v.DtExclusao == null && ve.DtExclusao == null
+                               join ve in _db.Vendedores on v.VendedorId equals ve.Id
+                               where v.DtExclusao == null
 
                                select new VendaVM
                                {

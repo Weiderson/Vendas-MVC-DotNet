@@ -12,6 +12,8 @@ public static class DatabaseSeeder
             || context.Fotos.Any()
             || context.Projecoes.Any())
         {
+            SeedMissingDemoPhotos(context);
+            context.SaveChanges();
             return;
         }
 
@@ -58,6 +60,26 @@ public static class DatabaseSeeder
                 Relacionamento = "Cliente",
                 Situacao = "Ativo",
                 Email = "diego.alves@example.com"
+            },
+            new Vendedor
+            {
+                NomeCompleto = "João Pereira",
+                DocumentoTipo = "CPF",
+                DocumentoNumero = "00000000005",
+                Telefone = "11999990005",
+                Relacionamento = "Cliente",
+                Situacao = "Ativo",
+                Email = "joao.pereira@example.com"
+            },
+            new Vendedor
+            {
+                NomeCompleto = "Mariana Souza",
+                DocumentoTipo = "CPF",
+                DocumentoNumero = "00000000006",
+                Telefone = "11999990006",
+                Relacionamento = "Cliente",
+                Situacao = "Ativo",
+                Email = "mariana.souza@example.com"
             }
         };
 
@@ -76,14 +98,20 @@ public static class DatabaseSeeder
             new Venda { VendedorId = vendedores[0].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 22000m, DtInclusao = new DateTime(ano, 4, 15) },
             new Venda { VendedorId = vendedores[0].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 30000m, DtInclusao = new DateTime(ano, 8, 15) },
             new Venda { VendedorId = vendedores[1].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 18000m, DtInclusao = new DateTime(ano, 1, 20) },
-            new Venda { VendedorId = vendedores[1].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 24000m, DtInclusao = new DateTime(ano, 4, 20) },
+            new Venda { VendedorId = vendedores[1].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 14000m, DtInclusao = new DateTime(ano, 4, 20) },
             new Venda { VendedorId = vendedores[1].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 20000m, DtInclusao = new DateTime(ano, 8, 20) },
             new Venda { VendedorId = vendedores[2].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 32000m, DtInclusao = new DateTime(ano, 1, 25) },
             new Venda { VendedorId = vendedores[2].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 35000m, DtInclusao = new DateTime(ano, 4, 25) },
             new Venda { VendedorId = vendedores[2].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 28000m, DtInclusao = new DateTime(ano, 8, 25) },
             new Venda { VendedorId = vendedores[3].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 15000m, DtInclusao = new DateTime(ano, 1, 10) },
             new Venda { VendedorId = vendedores[3].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 18000m, DtInclusao = new DateTime(ano, 4, 10) },
-            new Venda { VendedorId = vendedores[3].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 22000m, DtInclusao = new DateTime(ano, 8, 10) }
+            new Venda { VendedorId = vendedores[3].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 22000m, DtInclusao = new DateTime(ano, 8, 10) },
+            new Venda { VendedorId = vendedores[4].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 16000m, DtInclusao = new DateTime(ano, 1, 5) },
+            new Venda { VendedorId = vendedores[4].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 16000m, DtInclusao = new DateTime(ano, 4, 5) },
+            new Venda { VendedorId = vendedores[4].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 16000m, DtInclusao = new DateTime(ano, 8, 5) },
+            new Venda { VendedorId = vendedores[5].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 27000m, DtInclusao = new DateTime(ano, 1, 8) },
+            new Venda { VendedorId = vendedores[5].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 19000m, DtInclusao = new DateTime(ano, 4, 8) },
+            new Venda { VendedorId = vendedores[5].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 32000m, DtInclusao = new DateTime(ano, 8, 8) }
         };
 
         context.Vendas.AddRange(vendas);
@@ -94,7 +122,46 @@ public static class DatabaseSeeder
             DtInclusao = DateTime.Now
         });
 
+        SeedMissingDemoPhotos(context);
         context.SaveChanges();
         transaction.Commit();
+    }
+
+    private static void SeedMissingDemoPhotos(Context context)
+    {
+        var photoSeeds = new (string Email, string FileName)[]
+        {
+            ("ana.costa@example.com", "ana-costa.jpg"),
+            ("bruno.lima@example.com", "bruno-lima.jpg"),
+            ("carla.mendes@example.com", "carla-mendes.jpg"),
+            ("diego.alves@example.com", "diego-alves.jpg"),
+            ("joao.pereira@example.com", "joao-pereira.jpg"),
+            ("mariana.souza@example.com", "mariana-souza.jpg")
+        };
+        var assembly = typeof(DatabaseSeeder).Assembly;
+
+        foreach (var (email, fileName) in photoSeeds)
+        {
+            var vendedor = context.Vendedores.FirstOrDefault(v => v.Email == email);
+            if (vendedor?.Id is not long vendedorId
+                || context.Fotos.Any(f => f.VendedorId == vendedorId))
+            {
+                continue;
+            }
+
+            var resourceName = $"WebApi.Infrastructure.SeedImages.{fileName}";
+            using var imageStream = assembly.GetManifestResourceStream(resourceName)
+                ?? throw new InvalidOperationException($"Seed image '{resourceName}' was not found.");
+            using var imageBuffer = new MemoryStream();
+            imageStream.CopyTo(imageBuffer);
+
+            context.Fotos.Add(new Foto
+            {
+                VendedorId = vendedorId,
+                NomeArquivo = fileName,
+                TipoArquivo = "image/jpeg",
+                ConteudoArquivo = imageBuffer.ToArray()
+            });
+        }
     }
 }

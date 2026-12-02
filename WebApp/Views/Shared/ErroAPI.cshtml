@@ -1,146 +1,118 @@
-﻿@model WebApp.Models.ErroAPIViewModel
+@model WebApp.Models.ErroAPIViewModel
 
 @{
     ViewData["Title"] = "Erro";
 }
 
-<div class="erro-margin">
+<div class="api-error-page">
+    <section class="api-error-card" role="alert" aria-labelledby="api-error-title">
+        <header class="api-error-header">
+            <span class="api-error-icon" aria-hidden="true">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </span>
+            <div>
+                <h1 id="api-error-title">Ocorreu um erro durante a requisição.</h1>
+                <p>A solicitação não pôde ser concluída. Consulte o código e a orientação abaixo.</p>
+            </div>
+        </header>
 
-    <div class="erro-color erro-display"><h2><i class="fa fa-exclamation-triangle"></i></h2></div>&nbsp;&nbsp;
-    <div class="erro-font erro-display"><h5>Ocorreu um erro durante a requisição.</h5></div>
-
-    <hr />
-
-    @if (Model.Erro)
-    {
-        <div class="erro-font">
-            <p>
-                <strong>Código de status: </strong> <code>@Model.StatusCode.</code><br />
-                <strong>URL: </strong> <code>@Model.Url.</code><br />
-                <strong>Site: </strong> <code>@Model.Site.</code><br />
-                <strong>Mensagem de erro: </strong> <code>@Model.Mensagem.</code><br />
-            </p>
-        </div>
-        
-        <hr />
-
-        switch (Model.StatusCode)
+        @if (Model.Erro)
         {
-            case 500:
-                <p>500 — Erro interno do servidor: ocorreu uma falha que impediu a conclusão da requisição.
-                    <strong>Verifique se a API está em execução no servidor ou localmente.</strong>
-                </p>
-            break;
+            <div class="api-error-content">
+                <dl class="api-error-details">
+                    <div>
+                        <dt>Código de status</dt>
+                        <dd><code>@Model.StatusCode</code></dd>
+                    </div>
+                    <div>
+                        <dt>URL</dt>
+                        <dd><code>@Model.Url</code></dd>
+                    </div>
+                    <div>
+                        <dt>Serviço</dt>
+                        <dd><code>@Model.Site</code></dd>
+                    </div>
+                    <div>
+                        <dt>Mensagem</dt>
+                        <dd><code>@Model.Mensagem</code></dd>
+                    </div>
+                </dl>
 
-
-            case 501:
-                <p>501 — Não implementado: o servidor não oferece suporte ao recurso solicitado.</p>
-            break;
-
-
-            case 502:
-                <p>502 — Gateway inválido: o servidor recebeu uma resposta inválida de outro serviço.</p>
-            break;
-
-
-            case 503:
-                <p>503 — Serviço indisponível: tente novamente mais tarde.</p>
-            break;
-
-
-            case 504:
-                <p>504 — Tempo limite excedido: outro serviço não respondeu a tempo.</p>
-            break;
-
-
-            case 505:
-                <p>505 — Versão HTTP não suportada pelo servidor.</p>
-            break;
-
-
-            case 506:
-                <p>506 — Configuração de negociação de conteúdo inválida no servidor.</p>
-            break;
-
-
-            case 507:
-                <p>507 — Armazenamento insuficiente para concluir a requisição.</p>
-            break;
-
-
-            case 508:
-                <p>508 — O servidor detectou um ciclo ao processar a requisição.</p>
-            break;
-
-
-            case 509:
-                <p>509 — Limite de largura de banda excedido.</p>
-            break;
-
-
-            case 510:
-                <p>510 — Não foi possível atender à requisição com as informações disponíveis.</p>
-            break;
-               
-                
-            case 511:
-                <p>511 — É necessário autenticar-se para acessar a rede.</p>
-            break;
-           
-
-            case 400:
-                <p>400 — Requisição inválida: verifique os dados enviados.</p>
-            break;
-
-        
-            case 401:               
-                <p>401 — Não autorizado: é necessário entrar no sistema.</p>
-            break;
-
-
-            case 402:                
-                <p>402 — É necessário realizar o pagamento para concluir a requisição.</p>
-            break;
-
-        
-            case 403:                
-                <p>403 — Acesso proibido: você não tem permissão para este recurso.</p>
-             break;
-            
-           
-            case 404:                
-                <p>404 — O recurso solicitado não foi encontrado.</p>
-            break;
-
-
-            case 405:
-                <p>405 — Este método não é permitido para o recurso solicitado.</p>
-            break;
-
-
-            case 406:
-                <p>406 — O formato solicitado não é aceito para este recurso.</p>
-            break;
-
-
-            case 407:
-                <p>407 — É necessário autenticar-se no proxy para acessar o recurso.</p>
-            break;
-
-
-            case 408:
-                <p>408 — A requisição excedeu o tempo limite.</p>
-            break;
-
-
-            case 409:
-                <p>409 — Não foi possível concluir a requisição devido a um conflito com o estado atual do recurso.</p>
-            break;
-
-            default:
-            <p>Ocorreu um erro inesperado.</p>
-            break;
+                <div class="api-error-guidance">
+                    @switch (Model.StatusCode)
+                    {
+                        case 500:
+                            <p><strong>500 — Erro interno do servidor:</strong> ocorreu uma falha durante o processamento. Consulte os logs do servidor e, em ambiente local, confirme se a API e suas dependências estão disponíveis.</p>
+                            break;
+                        case 501:
+                            <p><strong>501 — Não implementado:</strong> o servidor não oferece suporte ao recurso solicitado.</p>
+                            break;
+                        case 502:
+                            <p><strong>502 — Gateway inválido:</strong> o servidor recebeu uma resposta inválida de outro serviço.</p>
+                            break;
+                        case 503:
+                            <p><strong>503 — Serviço indisponível:</strong> tente novamente mais tarde.</p>
+                            break;
+                        case 504:
+                            <p><strong>504 — Tempo limite excedido:</strong> outro serviço não respondeu a tempo.</p>
+                            break;
+                        case 505:
+                            <p><strong>505 — Versão HTTP não suportada.</strong></p>
+                            break;
+                        case 506:
+                            <p><strong>506 — Configuração de negociação de conteúdo inválida no servidor.</strong></p>
+                            break;
+                        case 507:
+                            <p><strong>507 — Armazenamento insuficiente para concluir a requisição.</strong></p>
+                            break;
+                        case 508:
+                            <p><strong>508 — O servidor detectou um ciclo ao processar a requisição.</strong></p>
+                            break;
+                        case 509:
+                            <p><strong>509 — Limite de largura de banda excedido.</strong></p>
+                            break;
+                        case 510:
+                            <p><strong>510 — Não foi possível atender à requisição com as informações disponíveis.</strong></p>
+                            break;
+                        case 511:
+                            <p><strong>511 — É necessário autenticar-se para acessar a rede.</strong></p>
+                            break;
+                        case 400:
+                            <p><strong>400 — Requisição inválida:</strong> verifique os dados enviados.</p>
+                            break;
+                        case 401:
+                            <p><strong>401 — Não autorizado:</strong> é necessário entrar no sistema.</p>
+                            break;
+                        case 402:
+                            <p><strong>402 — É necessário realizar o pagamento para concluir a requisição.</strong></p>
+                            break;
+                        case 403:
+                            <p><strong>403 — Acesso proibido:</strong> você não tem permissão para este recurso.</p>
+                            break;
+                        case 404:
+                            <p><strong>404 — O recurso solicitado não foi encontrado.</strong></p>
+                            break;
+                        case 405:
+                            <p><strong>405 — Este método não é permitido para o recurso solicitado.</strong></p>
+                            break;
+                        case 406:
+                            <p><strong>406 — O formato solicitado não é aceito para este recurso.</strong></p>
+                            break;
+                        case 407:
+                            <p><strong>407 — É necessário autenticar-se no proxy para acessar o recurso.</strong></p>
+                            break;
+                        case 408:
+                            <p><strong>408 — A requisição excedeu o tempo limite.</strong></p>
+                            break;
+                        case 409:
+                            <p><strong>409 — Não foi possível concluir a requisição devido a um conflito com o estado atual do recurso.</strong></p>
+                            break;
+                        default:
+                            <p>Ocorreu um erro inesperado. Tente novamente mais tarde.</p>
+                            break;
+                    }
+                </div>
+            </div>
         }
-    }
-
+    </section>
 </div>

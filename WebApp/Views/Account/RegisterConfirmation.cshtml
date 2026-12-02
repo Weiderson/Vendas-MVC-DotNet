@@ -1,0 +1,40 @@
+@{
+    ViewData["Title"] = "Confirme seu e-mail";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var statusIsError = TempData["StatusIsError"] is bool isError && isError;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+}
+
+<div class="margi-init">
+    <div class="card account-card box2 warning mx-auto text-center">
+        <div class="panel-heading">
+            <div class="account-icon" aria-hidden="true">
+                <i class="fa-solid fa-envelope"></i>
+            </div>
+        </div>
+        <hr class="config1" />
+        <div class="panel-body">
+            <h1 class="h4 itemLogin">Confirme seu e-mail</h1>
+            @if (TempData["StatusMessage"] is string statusMessage)
+            {
+                <div class="alert @(statusIsError ? "alert-warning" : "alert-info") account-status-message" role="status">
+                    @statusMessage
+                </div>
+            }
+            <p class="itemLogin">
+                A confirmação é necessária para entrar no sistema e solicitar tokens da API.
+                Se o link não chegar, solicite um novo. Em Development sem SMTP, procure-o nos logs do WebApp.
+            </p>
+            <a asp-controller="Account" asp-action="ResendConfirmation" class="btn btn-light input-sm">
+                Reenviar confirmação
+            </a>
+        </div>
+        <hr class="config2" />
+        <div class="itemLogin">
+            <a asp-controller="Account" asp-action="Login">Voltar para o login</a>
+        </div>
+    </div>
+</div>

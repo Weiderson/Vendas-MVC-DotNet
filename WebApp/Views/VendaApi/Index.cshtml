@@ -2,7 +2,7 @@
 @using System.Globalization
 
 @{
-    ViewData["Title"] = "Lista de vendas";
+    ViewData["Title"] = "API de Gestão de Vendas";
 }
 
 @section Styles {
@@ -20,7 +20,11 @@
     </div>
 
     <div class="card mt-3">
-        <table id="minhaTabela" class="row-border cell-border compact stripe1 responsive table text-center">
+        <div class="card-header">
+            <h2 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Vendas</h2>
+        </div>
+        <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-center">
+            <caption class="visually-hidden">Vendas registradas na API, com valor, vendedor e data de inclusão</caption>
             <thead>
                 <tr>
                     <th scope="col">@Html.DisplayName("ID")</th>

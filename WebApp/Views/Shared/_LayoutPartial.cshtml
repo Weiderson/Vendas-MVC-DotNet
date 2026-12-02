@@ -10,13 +10,13 @@
 			<span class="nav-link textsh navbar-user-name" title="@UserManager.GetUserName(User)">@UserManager.GetUserName(User)</span>
 		</li>		
 		<li class="nav-item">
-			<a class="nav-link text-danger text_sh2 navbar-logout" asp-controller="Account" asp-action="Logout" aria-label="Sair" title="Sair"><i class="fa-solid fa-arrow-right-from-bracket fa-lg" aria-hidden="true"></i></a>
+			<a class="nav-link navbar-logout" asp-controller="Account" asp-action="Logout" aria-label="Sair" title="Sair"><i class="fa-solid fa-right-from-bracket fa-lg" aria-hidden="true"></i></a>
 		</li>
 	}
 	else
 	{
 		<li class="nav-item">
-			<a class="nav-link text-dark text_sh4 navbar-login" asp-controller="Account" asp-action="Login" aria-label="Entrar" title="Entrar"><i class="fa-regular fa-user fa-lg" aria-hidden="true"></i></a>
+			<a class="nav-link navbar-login" asp-controller="Account" asp-action="Login" aria-label="Entrar" title="Entrar"><i class="fa-solid fa-right-to-bracket fa-lg" aria-hidden="true"></i></a>
 		</li>
 	}
 </ul>

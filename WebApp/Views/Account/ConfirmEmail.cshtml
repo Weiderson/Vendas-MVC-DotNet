@@ -1,0 +1,33 @@
+@model WebApp.ViewModels.ConfirmEmailViewModel
+@{
+    ViewData["Title"] = "Confirmar e-mail";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+}
+
+<div class="margi-init">
+    <div class="card account-card box2 warning mx-auto text-center">
+        <div class="panel-heading">
+            <div class="account-icon" aria-hidden="true">
+                <i class="fa-solid fa-envelope"></i>
+            </div>
+        </div>
+        <hr class="config1" />
+        <div class="panel-body">
+            <h1 class="h4 itemLogin">Confirmar e-mail</h1>
+            <p class="itemLogin">Confirme que você tem acesso ao endereço de e-mail usado no cadastro.</p>
+            <form asp-action="ConfirmEmail" asp-controller="Account" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert"></div>
+                <input asp-for="UserId" type="hidden" />
+                <input asp-for="Code" type="hidden" />
+                <div class="form-group itemLogin">
+                    <button type="submit" class="btn btn-light input-sm">Confirmar e-mail</button>
+                </div>
+            </form>
+            <a asp-controller="Account" asp-action="ResendConfirmation">Solicitar um novo link</a>
+        </div>
+    </div>
+</div>

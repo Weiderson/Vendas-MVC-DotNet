@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Claims;
 using WebApp.Models;
+using WebApp.Services;
 using WebApp.ViewModels;
 
 namespace WebApp.Controllers
@@ -15,13 +18,17 @@ namespace WebApp.Controllers
         #region SESSÃO DESTINADA A VARIÁVEIS
 
         private readonly Data.AppContext _db;
-        private readonly string apiKey;
+        private readonly UserManager<Users> userManager;
+        private readonly IJwtTokenService jwtTokenService;
 
-        public VendaAPIController(Data.AppContext db, IConfiguration configuration)
+        public VendaAPIController(
+            Data.AppContext db,
+            UserManager<Users> userManager,
+            IJwtTokenService jwtTokenService)
         {
             _db = db;
-            apiKey = configuration["ApiSecurity:Key"]
-                ?? throw new InvalidOperationException("ApiSecurity:Key is not configured in User Secrets or environment variables.");
+            this.userManager = userManager;
+            this.jwtTokenService = jwtTokenService;
 
             string? local = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
             Uri = string.Equals(local, "Development", StringComparison.OrdinalIgnoreCase)
@@ -48,10 +55,19 @@ namespace WebApp.Controllers
             try
             {
                 IEnumerable<VendaVM>? venda = new List<VendaVM>();
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                var user = userId == null ? null : await userManager.FindByIdAsync(userId);
+                if (user == null)
+                {
+                    return Unauthorized();
+                }
+
+                var token = await jwtTokenService.CreateTokenAsync(user);
                 using (var client = new HttpClient())
                 {
                     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                    client.DefaultRequestHeaders.Add("X-API-Key", apiKey);
+                    client.DefaultRequestHeaders.Authorization =
+                        new AuthenticationHeaderValue("Bearer", token.AccessToken);
                     client.BaseAddress = Uri;
                     using HttpResponseMessage response = await client.GetAsync("api/v1/venda").ConfigureAwait(true);
                     if (!response.IsSuccessStatusCode)

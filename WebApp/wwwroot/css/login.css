@@ -2,18 +2,31 @@
     margin: 0px 0px 10px 0px;
 }
 
-.iconeLogin {
-    margin: 10px 0px 0px 0px;
-    -ms-align-content: center;
-    -webkit-align-content: center;
-    align-content: center;
+.account-icon {
+    display: grid;
+    width: 3.25rem;
+    height: 3.25rem;
+    margin: 0.25rem auto 0;
+    place-items: center;
+    color: #3f3772;
+    background: #f0eef8;
+    border: 1px solid #ddd8ef;
+    border-radius: 50%;
+}
+
+.account-icon i {
+    font-size: 1.35rem;
+    line-height: 1;
 }
 
 .iconeLoginConfig {
-    padding: 0px 0px 0px 0px;
+    max-width: 38ch;
+    margin-right: auto;
+    margin-left: auto;
+    padding: 0;
     font-weight: 500;
-    font-size: 0.875rem;
-    line-height: 1.45;
+    font-size: 1rem;
+    line-height: 1.55;
     color: #3f3772;
 }
 
@@ -96,6 +109,31 @@ hr.config2 {
     text-align: left;
 }
 
+.account-card input.form-control:not(.btn) {
+    color: #29263e;
+    background-color: #fff;
+    border-color: #827da0;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.account-card input.form-control:not(.btn)::placeholder {
+    color: #6b687d;
+    opacity: 1;
+}
+
+.account-card input.form-control:not(.btn):hover {
+    border-color: #3f3772;
+}
+
+.account-card input.form-control:not(.btn):focus {
+    border-color: #3f3772;
+    box-shadow: 0 0 0 0.2rem rgba(63, 55, 114, 0.2);
+}
+
+.account-card input.form-control:not(.btn)[readonly] {
+    background-color: #f3f2f7;
+}
+
 .account-card .field-validation-error {
     display: block;
     margin-top: 0.25rem;
@@ -124,12 +162,6 @@ hr.config2 {
     .account-card {
         padding: 16px;
     }
-}
-
-.btn-outline-light {
-    --bs-btn-color: #514a7f;
-    --bs-btn-border-color: #514a7f;
-    --bs-btn-border-color: #514a7f;
 }
 
 .btn-light {

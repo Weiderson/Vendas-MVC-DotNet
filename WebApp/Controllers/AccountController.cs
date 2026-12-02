@@ -13,18 +13,18 @@ namespace WebApp.Controllers
     {
         private readonly SignInManager<Users> signInManager;
         private readonly UserManager<Users> userManager;
-        private readonly IResetEmailSender resetEmailSender;
+        private readonly IAccountEmailSender accountEmailSender;
         private readonly ILogger<AccountController> logger;
 
         public AccountController(
             SignInManager<Users> signInManager,
             UserManager<Users> userManager,
-            IResetEmailSender resetEmailSender,
+            IAccountEmailSender accountEmailSender,
             ILogger<AccountController> logger)
         {
             this.signInManager = signInManager;
             this.userManager = userManager;
-            this.resetEmailSender = resetEmailSender;
+            this.accountEmailSender = accountEmailSender;
             this.logger = logger;
         }
 
@@ -32,6 +32,7 @@ namespace WebApp.Controllers
         { return View(); }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
             if (ModelState.IsValid)
@@ -47,12 +48,17 @@ namespace WebApp.Controllers
                     ViewData["usuario"] = model.Email.ToLower().ToString();
                     return RedirectToAction("Index", "Home");
                 }
-                else
+
+                if (result.IsNotAllowed)
                 {
-                    ViewData["messagem"] = "E-mail ou senha estão incorretos!";
-                    ModelState.AddModelError(string.Empty, "E-mail ou senha estão incorretos!");
+                    ViewData["messagem"] =
+                        "Confirme seu e-mail antes de entrar. Se não recebeu o link, solicite um novo.";
                     return View(model);
                 }
+
+                ViewData["messagem"] = "E-mail ou senha estão incorretos!";
+                ModelState.AddModelError(string.Empty, "E-mail ou senha estão incorretos!");
+                return View(model);
             }
             return View(model);
         }
@@ -61,6 +67,7 @@ namespace WebApp.Controllers
         { return View(); }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(RegisterViewModel model)
         {
             if (ModelState.IsValid)
@@ -75,7 +82,12 @@ namespace WebApp.Controllers
 
                     if (result.Succeeded)
                     {
-                        return RedirectToAction("Login", "Account");
+                        var emailSent = await TrySendConfirmationEmailAsync(users);
+                        TempData["StatusMessage"] = emailSent
+                            ? "Cadastro criado. Use o link de confirmação para liberar o acesso. Em Development sem SMTP, consulte os logs do WebApp."
+                            : "A conta foi criada, mas não foi possível enviar o e-mail. Configure o envio ou solicite um novo link.";
+                        TempData["StatusIsError"] = !emailSent;
+                        return RedirectToAction(nameof(RegisterConfirmation));
                     }
                     else
                     {
@@ -93,6 +105,97 @@ namespace WebApp.Controllers
                 }
             }
             return View(model);
+        }
+
+        [HttpGet]
+        public IActionResult RegisterConfirmation()
+        {
+            return View();
+        }
+
+        [HttpGet]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult ConfirmEmail(string? userId, string? code)
+        {
+            if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(code))
+            {
+                return BadRequest("O link de confirmação está incompleto.");
+            }
+
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+            return View(new ConfirmEmailViewModel { UserId = userId, Code = code });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public async Task<IActionResult> ConfirmEmail(ConfirmEmailViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var user = await userManager.FindByIdAsync(model.UserId);
+            if (user == null)
+            {
+                ModelState.AddModelError(string.Empty, "O link é inválido ou expirou. Solicite uma nova confirmação.");
+                return View(model);
+            }
+
+            if (await userManager.IsEmailConfirmedAsync(user))
+            {
+                TempData["StatusMessage"] = "Este endereço de e-mail já foi confirmado. Você já pode entrar.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            string token;
+            try
+            {
+                token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(model.Code));
+            }
+            catch (FormatException)
+            {
+                ModelState.AddModelError(string.Empty, "O link é inválido ou expirou. Solicite uma nova confirmação.");
+                return View(model);
+            }
+
+            var result = await userManager.ConfirmEmailAsync(user, token);
+            if (!result.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty, "O link é inválido ou expirou. Solicite uma nova confirmação.");
+                return View(model);
+            }
+
+            TempData["StatusMessage"] = "E-mail confirmado. Agora você já pode entrar e solicitar um token.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        [HttpGet]
+        public IActionResult ResendConfirmation()
+        {
+            return View(new VerifyEmailViewModel());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResendConfirmation(VerifyEmailViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var user = await userManager.FindByEmailAsync(model.Email);
+            if (user != null && !await userManager.IsEmailConfirmedAsync(user))
+            {
+                _ = await TrySendConfirmationEmailAsync(user);
+            }
+
+            TempData["StatusMessage"] =
+                "Se houver uma conta não confirmada para esse e-mail, enviaremos um novo link. " +
+                "Se não receber a mensagem, tente novamente mais tarde ou contate o suporte.";
+            return RedirectToAction(nameof(ResendConfirmation));
         }
 
         [HttpGet]
@@ -126,7 +229,7 @@ namespace WebApp.Controllers
 
                 try
                 {
-                    await resetEmailSender.SendPasswordResetAsync(
+                    await accountEmailSender.SendPasswordResetAsync(
                         model.Email,
                         resetLink,
                         HttpContext.RequestAborted);
@@ -204,6 +307,41 @@ namespace WebApp.Controllers
 
             TempData["StatusMessage"] = "Sua senha foi redefinida. Agora você já pode entrar no sistema.";
             return RedirectToAction(nameof(Login));
+        }
+
+        private async Task<bool> TrySendConfirmationEmailAsync(Users user)
+        {
+            var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+            var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+            var confirmationLink = Url.Action(
+                nameof(ConfirmEmail),
+                "Account",
+                new { userId = user.Id, code },
+                Request.Scheme);
+
+            if (confirmationLink == null)
+            {
+                throw new InvalidOperationException("Não foi possível criar o link de confirmação de e-mail.");
+            }
+
+            try
+            {
+                await accountEmailSender.SendEmailConfirmationAsync(
+                    user.Email!,
+                    confirmationLink,
+                    HttpContext.RequestAborted);
+                return true;
+            }
+            catch (SmtpException ex)
+            {
+                logger.LogError(ex, "Não foi possível enviar o e-mail de confirmação.");
+                return false;
+            }
+            catch (InvalidOperationException ex)
+            {
+                logger.LogError(ex, "A configuração de e-mail para confirmação é inválida.");
+                return false;
+            }
         }
 
         public async Task<IActionResult> Logout()

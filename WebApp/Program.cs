@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
+builder.Services.AddHttpClient();
 builder.Services.UrlRout("/About");
 
 var localUsersConnectionString = builder.Configuration.GetConnectionString("LocalUsersDatabase")
@@ -51,12 +52,13 @@ builder.Services
 
             options.User.RequireUniqueEmail = true;
             options.SignIn.RequireConfirmedAccount = false;
-            options.SignIn.RequireConfirmedEmail = false;
+            options.SignIn.RequireConfirmedEmail = true;
             options.SignIn.RequireConfirmedPhoneNumber = false;
         })
     .AddEntityFrameworkStores<UserContext>()
     .AddDefaultTokenProviders();
-builder.Services.AddTransient<IResetEmailSender, SmtpResetEmailSender>();
+builder.Services.AddTransient<IAccountEmailSender, SmtpAccountEmailSender>();
+builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 
 var app = builder.Build();
 

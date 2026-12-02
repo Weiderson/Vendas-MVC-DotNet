@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Parar Serviços da Aplicação",
+      "type": "shell",
+      "windows": {
+        "command": "$workspace = (Get-Location).Path; $webAppBin = (Join-Path $workspace 'WebApp\\bin') + [System.IO.Path]::DirectorySeparatorChar; $webApiBin = (Join-Path $workspace 'WebApi\\bin') + [System.IO.Path]::DirectorySeparatorChar; $processIds = Get-NetTCPConnection -LocalPort 5085,5152 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique; foreach ($processId in $processIds) { $process = Get-CimInstance Win32_Process | Where-Object ProcessId -eq $processId; if ($process -and $process.ExecutablePath -and ($process.ExecutablePath.StartsWith($webAppBin, [System.StringComparison]::OrdinalIgnoreCase) -or $process.ExecutablePath.StartsWith($webApiBin, [System.StringComparison]::OrdinalIgnoreCase))) { Stop-Process -Id $processId -Force } }"
+      },
+      "linux": {
+        "command": "for port in 5085 5152; do for process_id in $(lsof -ti \"tcp:$port\" -sTCP:LISTEN 2>/dev/null); do process_command=$(ps -p \"$process_id\" -o command=); case \"$process_command\" in *\"$PWD/WebApp/bin/\"*|*\"$PWD/WebApi/bin/\"*) kill -TERM \"$process_id\" ;; esac; done; done"
+      },
+      "osx": {
+        "command": "for port in 5085 5152; do for process_id in $(lsof -ti \"tcp:$port\" -sTCP:LISTEN 2>/dev/null); do process_command=$(ps -p \"$process_id\" -o command=); case \"$process_command\" in *\"$PWD/WebApp/bin/\"*|*\"$PWD/WebApi/bin/\"*) kill -TERM \"$process_id\" ;; esac; done; done"
+      },
+      "presentation": { "reveal": "never" }
+    },
+    {
+      "label": "Rodar WebApp",
+      "type": "shell",
+      "command": "dotnet watch --project WebApp\\WebApp.csproj --launch-profile http",
+      "presentation": { "group": "fullstack" }
+    },
+    {
+      "label": "Rodar WebApi",
+      "type": "shell",
+      "command": "dotnet watch --project WebApi\\WebApi.csproj --launch-profile http",
+      "presentation": { "group": "fullstack" }
+    },
+    {
+      "label": "Iniciar App e Api",
+      "dependsOn": ["Rodar WebApp", "Rodar WebApi"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Reiniciar Tudo",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+      "Parar Serviços da Aplicação",
+        "Iniciar App e Api"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
+using WebApi.Contracts;
 
 namespace WebApi.Controllers.v1
 {
@@ -134,6 +135,38 @@ namespace WebApi.Controllers.v1
         }
 
 
+        [HttpPatch("{id:long}/status")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateStatus(
+            long id,
+            [FromBody] VendedorStatusRequest request)
+        {
+            var vendedor = await _db.Vendedores.FindAsync(id);
+            if (vendedor == null)
+                return NotFound();
+
+            if (!request.Ativo.HasValue)
+                return BadRequest("O campo 'ativo' é obrigatório.");
+
+            var deveFicarAtivo = request.Ativo.Value;
+            var estaAtivo = vendedor.DtExclusao == null;
+            if (deveFicarAtivo == estaAtivo)
+                return NoContent();
+
+            vendedor.DtExclusao = deveFicarAtivo ? null : DateTime.Now;
+            vendedor.DtAlteracao = DateTime.Now;
+            await _db.SaveChangesAsync();
+
+            _logger.LogInformation(
+                "Status do vendedor {VendedorId} atualizado para {Status}.",
+                id,
+                deveFicarAtivo ? "ativo" : "inativo");
+
+            return NoContent();
+        }
+
         [HttpDelete]
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
@@ -145,14 +178,10 @@ namespace WebApi.Controllers.v1
                 var _vendedor = await _db.Vendedores.FindAsync(id);
 
                 if (_vendedor == null)
-                    return BadRequest("Vendedor não pode ser nulo.");
-
-                var _vendas = await _db.Vendas.Where(a => a.VendedorId == id).CountAsync();
-
-                if (_vendas > 0)
-                    return BadRequest("Vendedor possui vendas.");
+                    return NotFound("Vendedor inexistente.");
 
                 _vendedor.DtExclusao = DateTime.Now;
+                _vendedor.DtAlteracao = DateTime.Now;
                 _db.Vendedores.Update(_vendedor);
                 await _db.SaveChangesAsync();
 

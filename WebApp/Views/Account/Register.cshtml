@@ -12,9 +12,9 @@
 <div class="margi-init">
     <div class="card account-card register-card box2 warning mx-auto text-center">
         <div class="panel-heading">
-            <h3 class="panel-title">
-                <span class="nav-link text_sh4 iconeLogin" aria-hidden="true"><i class="fa-regular fa-address-card fa-2x"></i></span>
-            </h3>
+            <div class="account-icon" aria-hidden="true">
+                <i class="fa-solid fa-user-plus"></i>
+            </div>
         </div>
         <hr class="config1" />
         <div class="panel-body">
@@ -22,25 +22,25 @@
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert"></div>
                 <div class="form-group itemLogin">
                     <label asp-for="Name" class="form-label">Nome</label>
-                    <input asp-for="Name" autocomplete="name" class="form-control btn btn-outline-light input-sm" placeholder="Digite seu nome" />
+                    <input asp-for="Name" autocomplete="name" class="form-control input-sm" />
                     <span asp-validation-for="Name" class="text-danger"></span>
                 </div>
 
                 <div class="form-group itemLogin">
                     <label asp-for="Email" class="form-label">E-mail</label>
-                    <input asp-for="Email" type="email" autocomplete="email" class="form-control btn btn-outline-light input-sm" placeholder="Digite seu e-mail" />
+                    <input asp-for="Email" type="email" autocomplete="email" class="form-control input-sm" placeholder="nome@exemplo.com" />
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
 
                 <div class="form-group itemLogin">
                     <label asp-for="Password" class="form-label">Senha</label>
-                    <input asp-for="Password" type="password" autocomplete="new-password" class="form-control btn btn-outline-light input-sm" placeholder="Digite sua senha" />
+                    <input asp-for="Password" type="password" autocomplete="new-password" class="form-control input-sm" />
                     <span asp-validation-for="Password" class="text-danger"></span>
                 </div>
 
                 <div class="form-group itemLogin">
                     <label asp-for="ConfirmPassword" class="form-label">Confirmar senha</label>
-                    <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" class="form-control btn btn-outline-light input-sm" placeholder="Confirme sua senha" />
+                    <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" class="form-control input-sm" />
                     <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
                 </div>
 
@@ -61,8 +61,10 @@
         <hr class="config2" />
         <blockquote class="itemLogin iconeLoginConfig">
             <p>
-                Para cadastrar-se, informe seus dados. Caso já possua cadastro,
+                Após cadastrar-se, confirme o e-mail antes de entrar. Caso já possua cadastro,
                 <a asp-controller="Account" asp-action="Login" class="anewcolor">acesse o sistema</a>.
+                Se não recebeu o link de confirmação,
+                <a asp-controller="Account" asp-action="ResendConfirmation" class="anewcolor">solicite outro</a>.
             </p>
         </blockquote>
     </div>

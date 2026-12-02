@@ -13,9 +13,9 @@
     <div class="card account-card box2 warning mx-auto text-center">
 
         <div class="panel-heading">
-            <h3 class="panel-title">
-                <span class="nav-link text_sh4 iconeLogin" aria-hidden="true"><i class="fa-regular fa-user fa-xl"></i></span>
-            </h3>
+            <div class="account-icon" aria-hidden="true">
+                <i class="fa-solid fa-right-to-bracket"></i>
+            </div>
         </div>
 
         <hr class="config1" />
@@ -29,13 +29,13 @@
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert"></div>
                 <div class="form-group itemLogin">
                     <label asp-for="Email" class="form-label">E-mail</label>
-                    <input asp-for="Email" type="email" autocomplete="username" class="form-control btn btn-outline-light input-sm" placeholder="Digite seu e-mail" />
+                    <input asp-for="Email" type="email" autocomplete="username" class="form-control input-sm" placeholder="nome@exemplo.com" />
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
 
                 <div class="form-group itemLogin">
                     <label asp-for="Password" class="form-label">Senha</label>
-                    <input asp-for="Password" type="password" autocomplete="current-password" class="form-control btn btn-outline-light input-sm" placeholder="Digite a senha" />
+                    <input asp-for="Password" type="password" autocomplete="current-password" class="form-control input-sm" />
                     <span asp-validation-for="Password" class="text-danger"></span>
                 </div>
 
@@ -45,6 +45,8 @@
 
                 <div class="form-group itemLogin text-center">
                     <a asp-controller="Account" asp-action="VerifyEmail">Esqueceu a senha?</a>
+                    <br />
+                    <a asp-controller="Account" asp-action="ResendConfirmation">Reenviar confirmação de e-mail</a>
                 </div>
             </form>
         </div>

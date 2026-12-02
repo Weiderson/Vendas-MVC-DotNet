@@ -23,7 +23,7 @@ public sealed class SwaggerAuthorizationOperationFilter : IOperationFilter
                 Reference = new OpenApiReference
                 {
                     Type = ReferenceType.SecurityScheme,
-                    Id = "ApiKey"
+                    Id = "Bearer"
                 }
             }] = Array.Empty<string>()
         });

@@ -5,8 +5,7 @@
 }
 
 <div class="vendedor-details">
-    <h3 class="h5 text-center mb-3">@Html.DisplayFor(model => model.NomeCompleto)</h3>
-    <div class="text-center mb-3">
+    <div class="vendedor-details-profile">
         @if (ViewBag.Base64String is string foto)
         {
             <img class="details-photo" alt="Foto de @Model.NomeCompleto" src="@foto" />
@@ -15,36 +14,58 @@
         {
             <img class="details-photo" alt="Imagem padrão do vendedor" src="~/images/padrao.jpg" />
         }
+        <div class="vendedor-details-identity">
+            <h3 class="mb-2">@Html.DisplayFor(model => model.NomeCompleto)</h3>
+            <div class="details-status-label">Situação</div>
+            <span class="badge text-bg-light border">@Html.DisplayFor(model => model.Situacao)</span>
+        </div>
     </div>
-    <dl class="row details-list mb-0">
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.Id)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.Id)</dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.DocumentoTipo)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.DocumentoTipo)</dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.DocumentoNumero)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.DocumentoNumero)</dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.Telefone)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.Telefone)</dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.Email)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.Email)</dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.Relacionamento)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.Relacionamento)</dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.ValorTotal)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.ValorTotal)</dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.DtInclusao)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.DtInclusao)</dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.DtExclusao)</dt>
-        <dd class="col-sm-7">
-            @if (Model.DtExclusao.HasValue)
-            {
-                @Html.DisplayFor(model => model.DtExclusao)
-            }
-            else
-            {
-                <span>-</span>
-            }
-        </dd>
-        <dt class="col-sm-5">@Html.DisplayNameFor(model => model.Situacao)</dt>
-        <dd class="col-sm-7">@Html.DisplayFor(model => model.Situacao)</dd>
+    <h4 class="details-section-heading">Dados do vendedor</h4>
+    <dl class="details-list">
+        <div class="details-field">
+            <dt>@Html.DisplayNameFor(model => model.Id)</dt>
+            <dd>@Html.DisplayFor(model => model.Id)</dd>
+        </div>
+        <div class="details-field">
+            <dt>@Html.DisplayNameFor(model => model.DocumentoTipo)</dt>
+            <dd>@Html.DisplayFor(model => model.DocumentoTipo)</dd>
+        </div>
+        <div class="details-field">
+            <dt>@Html.DisplayNameFor(model => model.DocumentoNumero)</dt>
+            <dd>@Html.DisplayFor(model => model.DocumentoNumero)</dd>
+        </div>
+        <div class="details-field">
+            <dt>@Html.DisplayNameFor(model => model.Telefone)</dt>
+            <dd>@Html.DisplayFor(model => model.Telefone)</dd>
+        </div>
+        <div class="details-field">
+            <dt>@Html.DisplayNameFor(model => model.Email)</dt>
+            <dd>@Html.DisplayFor(model => model.Email)</dd>
+        </div>
+        <div class="details-field">
+            <dt>@Html.DisplayNameFor(model => model.Relacionamento)</dt>
+            <dd>@Html.DisplayFor(model => model.Relacionamento)</dd>
+        </div>
+        <div class="details-field details-field-total">
+            <dt>@Html.DisplayNameFor(model => model.ValorTotal)</dt>
+            <dd>@Html.DisplayFor(model => model.ValorTotal)</dd>
+        </div>
+        <div class="details-field">
+            <dt>@Html.DisplayNameFor(model => model.DtInclusao)</dt>
+            <dd>@Html.DisplayFor(model => model.DtInclusao)</dd>
+        </div>
+        <div class="details-field">
+            <dt>@Html.DisplayNameFor(model => model.DtExclusao)</dt>
+            <dd>
+                @if (Model.DtExclusao.HasValue)
+                {
+                    @Html.DisplayFor(model => model.DtExclusao)
+                }
+                else
+                {
+                    <span>-</span>
+                }
+            </dd>
+        </div>
     </dl>
 </div>

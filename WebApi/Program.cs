@@ -1,24 +1,62 @@
 ﻿using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using System.ComponentModel;
+using System.Security.Claims;
 using System.Reflection;
+using Microsoft.IdentityModel.Tokens;
 using WebApi.Configure.Swagger;
 using WebApi.infrastructure;
 using WebApi.Infrastructure;
-using WebApi.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
-if (string.IsNullOrWhiteSpace(builder.Configuration["ApiSecurity:Key"]))
+var configuredWebAppBaseUrl = builder.Configuration["WebApp:BaseUrl"]
+    ?? throw new InvalidOperationException("WebApp:BaseUrl is not configured.");
+if (!Uri.TryCreate(configuredWebAppBaseUrl, UriKind.Absolute, out var webAppBaseUri)
+    || webAppBaseUri is null
+    || (webAppBaseUri.Scheme != Uri.UriSchemeHttp && webAppBaseUri.Scheme != Uri.UriSchemeHttps)
+    || !string.IsNullOrEmpty(webAppBaseUri.UserInfo))
 {
-    throw new InvalidOperationException(
-        "Configure ApiSecurity:Key using User Secrets or an environment variable before starting the API.");
+    throw new InvalidOperationException("WebApp:BaseUrl must be an absolute HTTP or HTTPS URL without embedded credentials.");
+}
+
+if (!builder.Environment.IsDevelopment() && webAppBaseUri.Scheme != Uri.UriSchemeHttps)
+{
+    throw new InvalidOperationException("WebApp:BaseUrl must use HTTPS outside Development.");
+}
+
+if (!webAppBaseUri.AbsoluteUri.EndsWith("/", StringComparison.Ordinal))
+{
+    webAppBaseUri = new Uri(webAppBaseUri.AbsoluteUri + "/", UriKind.Absolute);
+}
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"]
+    ?? throw new InvalidOperationException("Jwt:Issuer is not configured.");
+var jwtAudience = builder.Configuration["Jwt:Audience"]
+    ?? throw new InvalidOperationException("Jwt:Audience is not configured.");
+var configuredJwtKey = builder.Configuration["Jwt:SigningKey"]
+    ?? throw new InvalidOperationException(
+        "Configure Jwt:SigningKey using User Secrets or an environment variable.");
+
+byte[] jwtKeyBytes;
+try
+{
+    jwtKeyBytes = Convert.FromBase64String(configuredJwtKey);
+}
+catch (FormatException ex)
+{
+    throw new InvalidOperationException("Jwt:SigningKey must be a Base64-encoded key.", ex);
+}
+
+if (jwtKeyBytes.Length < 32)
+{
+    throw new InvalidOperationException("Jwt:SigningKey must contain at least 256 bits.");
 }
 
 builder.Services.AddControllers();
@@ -42,22 +80,43 @@ builder.Services.AddSwaggerGen(c =>
     c.OperationFilter<SwaggerDefaultValues>();
     c.OperationFilter<SwaggerAuthorizationOperationFilter>();
     c.CustomSchemaIds(x => x.GetCustomAttribute<DisplayNameAttribute>(false)?.DisplayName ?? x.Name);
-    c.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Description = "API key required for protected operations. Enter the key configured as ApiSecurity:Key.",
-        Name = ApiKeyAuthenticationHandler.HeaderName,
-        In = ParameterLocation.Header,
-        Type = SecuritySchemeType.ApiKey
+        Description = "Enter only the JWT access token returned by POST /api/v1/auth/login. Swagger adds the Bearer prefix.",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT"
     });
 });
 
 builder.Services.AddTransient<IConfigureOptions<SwaggerGenOptions>, ConfigureSwaggerGenOptions>();
+builder.Services.AddHttpClient("WebAppIdentity", client =>
+{
+    client.BaseAddress = webAppBaseUri;
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 
 builder.Services
-    .AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
-    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(
-        ApiKeyAuthenticationHandler.SchemeName,
-        _ => { });
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtIssuer,
+            ValidateAudience = true,
+            ValidAudience = jwtAudience,
+            ValidateLifetime = true,
+            RequireExpirationTime = true,
+            RequireSignedTokens = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(jwtKeyBytes),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            NameClaimType = ClaimTypes.Name,
+            RoleClaimType = ClaimTypes.Role,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
 builder.Services.AddAuthorization();
 
 builder.Services.AddCors(options =>
@@ -111,7 +170,7 @@ if (app.Environment.IsDevelopment() || app.Environment.IsProduction())
         foreach (var description in versionDescriptionProvider.ApiVersionDescriptions)
         {
             options.SwaggerEndpoint($"/swagger/{description.GroupName}/swagger.json",
-                $"Web APi - {description.GroupName.ToUpper()}");
+                $"API de Gestão de Vendas - {description.GroupName.ToUpper()}");
         }
     });
 }

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Como a inativação de vendedores atualiza o DataTable e o painel sem recarregar a página.">
+  <title>Atualização do DataTable ao alterar o estado do vendedor</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #f5f7fb;
+      --surface: #fff;
+      --text: #172033;
+      --muted: #536176;
+      --border: #d7deea;
+      --accent: #3f3772;
+      --accent-soft: #eeecf7;
+      --code: #eef2f8;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #111722;
+        --surface: #192230;
+        --text: #e7edf6;
+        --muted: #a7b3c5;
+        --border: #344154;
+        --accent: #c1b6ff;
+        --accent-soft: #29263d;
+        --code: #202c3c;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: clamp(18px, 4vw, 48px);
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    main { max-width: 960px; margin: 0 auto; }
+    h1 { margin: 8px 0 12px; font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.2; }
+    h2 { margin: 0 0 12px; font-size: 1.35rem; }
+    h3 { margin: 18px 0 8px; font-size: 1.08rem; }
+    p { margin: 8px 0; }
+    a { color: var(--accent); }
+    code, pre { font-family: Consolas, "Courier New", monospace; }
+    code { overflow-wrap: anywhere; }
+    li + li { margin-top: 6px; }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .intro { max-width: 800px; color: var(--muted); font-size: 1.08rem; }
+    .section {
+      margin-top: 20px;
+      padding: clamp(16px, 2.5vw, 24px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+
+    .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); }
+    .muted { color: var(--muted); }
+    .small { font-size: 0.92rem; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--accent-soft); }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      padding: 0;
+      list-style: none;
+      counter-reset: flow;
+    }
+
+    .flow li {
+      counter-increment: flow;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .flow li::before {
+      content: counter(flow);
+      display: inline-grid;
+      width: 26px;
+      height: 26px;
+      margin-right: 7px;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--surface);
+      font-weight: 700;
+    }
+
+    .file-links li { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">WebApp · DataTables · Web API</p>
+    <h1>Inativação e reativação sem recarregar a página</h1>
+    <p class="intro">
+      Este guia descreve como as ações de inativar e reativar atualizam o grid e os indicadores do
+      painel usando a API e uma resposta Ajax, preservando a página aberta.
+    </p>
+
+    <section class="section callout" aria-labelledby="summary">
+      <h2 id="summary">Resultado</h2>
+      <p>
+        As mudanças de estado são enviadas à API autenticada e persistidas no banco de negócio
+        compartilhado. Depois de salvar, o WebApp devolve os dados atualizados em JSON; o navegador
+        redesenha as linhas do DataTable, atualiza os indicadores e redesenha o gráfico sem solicitar
+        uma nova página.
+      </p>
+      <p class="small">
+        A opção <strong>Exibir inativos</strong> continua enviando um GET para mudar o conjunto de
+        vendedores exibido. As confirmações de inativação e reativação evitam o reload da página.
+      </p>
+    </section>
+
+    <nav class="section" aria-label="Sumário">
+      <h2>Conteúdo</h2>
+      <ul>
+        <li><a href="#fluxo">Fluxo da operação</a></li>
+        <li><a href="#servidor">Métodos do servidor</a></li>
+        <li><a href="#navegador">Atualização no navegador</a></li>
+        <li><a href="#dados">Dados e regras preservadas</a></li>
+        <li><a href="#recursos">Recursos utilizados</a></li>
+        <li><a href="#validacao">Validação</a></li>
+      </ul>
+    </nav>
+
+    <section class="section" id="fluxo">
+      <h2>Fluxo da operação</h2>
+      <ol class="flow">
+        <li>O usuário escolhe <strong>Inativar</strong> ou <strong>Reativar</strong> e confirma no modal.</li>
+        <li>O JavaScript envia um POST Ajax protegido por antifalsificação, com o identificador e o filtro atual.</li>
+        <li>O controller emite um JWT para o usuário e envia um PATCH autenticado à API.</li>
+        <li>A API altera <code>DtExclusao</code> no banco compartilhado sem modificar <code>Situacao</code> ou vendas.</li>
+        <li>O controller consulta novamente os vendedores e os totais e retorna os dados atualizados em JSON.</li>
+        <li>O DataTable redesenha as linhas; os cards e o gráfico também são atualizados na página atual.</li>
+      </ol>
+      <p class="muted small">
+        O PATCH da API é idempotente: repetir o mesmo estado não altera a data de exclusão já gravada.
+        Após o POST do WebApp não há um GET de redirecionamento.
+      </p>
+    </section>
+
+    <section class="section" id="servidor">
+      <h2>Métodos do servidor</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Método</th><th>Responsabilidade</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Index(bool incluirInativos = false)</code></td>
+              <td>
+                Monta a primeira renderização da página, configura os valores usados pelos cards e
+                passa ao grid vendedores ativos ou, quando solicitado, também os inativos.
+              </td>
+            </tr>
+            <tr>
+              <td><code>ObterDadosPainelAsync(bool incluirInativos)</code></td>
+              <td>
+                Centraliza a consulta usada pela página e pela ação Ajax. Conta os vendedores ativos,
+                lê a projeção do ano, calcula os totais de vendas não excluídas, formata os valores e
+                marca como <em>Inativo</em> quem possui <code>DtExclusao</code>. Os totais do painel
+                continuam considerando apenas vendedores ativos.
+              </td>
+            </tr>
+            <tr>
+              <td><code>Delete(...)</code> e <code>Reactivate(...)</code></td>
+              <td>
+                As ações chamam <code>AtualizarStatusAsync</code>, que gera o JWT do usuário e chama
+                <code>PATCH /api/v1/vendedor/{id}/status</code>. Após a API responder, o controller
+                consulta o banco compartilhado e devolve o JSON do grid e do painel.
+              </td>
+            </tr>
+            <tr>
+              <td><code>VendedorController.UpdateStatus(...)</code></td>
+              <td>
+                Atualiza <code>DtExclusao</code> para ativar ou inativar o vendedor, preservando
+                <code>Situacao</code> e os registros de venda. Retorna <code>204 No Content</code>
+                quando o estado foi aplicado ou já estava correto.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">
+        O método <code>Details</code> não foi alterado para esta funcionalidade.
+      </p>
+    </section>
+
+    <section class="section" id="navegador">
+      <h2>Atualização no navegador</h2>
+      <h3>Confirmação e requisição</h3>
+      <p>
+        O handler delegado do DataTables abre um modal configurado para a ação. Ao confirmar, o botão
+        é desabilitado durante o POST para evitar envios repetidos. A requisição inclui o token
+        antifalsificação, <code>id</code> e <code>incluirInativos</code>, para que a resposta respeite
+        o filtro atual.
+      </p>
+
+      <h3>Linhas do DataTable</h3>
+      <p>
+        <code>createVendedorRow()</code> cria as células e os controles da linha usando elementos DOM.
+        O nome, e-mail e demais valores vindos do servidor são inseridos com <code>textContent</code>;
+        os trechos de HTML são apenas ícones fixos da interface. A API do DataTables
+        <code>clear()</code> e <code>rows.add()</code> substitui os dados, e <code>draw(false)</code>
+        redesenha sem reiniciar a página atual. Se a alteração deixar a página atual fora do intervalo,
+        o código seleciona a última página disponível.
+      </p>
+
+      <h3>Indicadores e gráfico</h3>
+      <p>
+        <code>updateDashboard()</code> atualiza o total anual, a lista de melhores desempenhos e a
+        projeção individual. Também atualiza os dados do gráfico Chart.js: vendas anuais, diferença
+        entre vendas e projeção e a cor correspondente à diferença positiva ou negativa.
+      </p>
+      <p>
+        O filtro da caixa <strong>Exibir inativos</strong> é enviado por GET quando alternado; após a
+        nova renderização, a caixa permanece marcada conforme o parâmetro recebido pelo controller.
+      </p>
+    </section>
+
+    <section class="section" id="dados">
+      <h2>Dados e regras preservadas</h2>
+      <ul>
+        <li>A inativação é lógica: o registro do vendedor permanece no banco.</li>
+        <li>As vendas existentes não são excluídas junto com o vendedor.</li>
+        <li>Com o filtro desligado, o vendedor inativado desaparece do grid atualizado.</li>
+        <li>Com o filtro ligado, vendedores inativos exibem a ação <strong>Reativar</strong>.</li>
+        <li>Reativar limpa <code>DtExclusao</code> e mantém inalterada a situação comercial do vendedor.</li>
+        <li>Os indicadores e melhores desempenhos excluem vendedores inativos.</li>
+        <li>A ordenação, a busca e a página atual do DataTable são mantidas quando ainda válidas.</li>
+      </ul>
+    </section>
+
+    <section class="section" id="recursos">
+      <h2>Recursos utilizados</h2>
+      <ul>
+        <li>ASP.NET Core MVC e Razor para a página e as ações do controller.</li>
+        <li>Entity Framework Core na API para persistir o estado e no WebApp para reler o painel.</li>
+        <li>JWT e <code>IHttpClientFactory</code> para a chamada autenticada do WebApp à API.</li>
+        <li>jQuery Ajax e antifalsificação para enviar o POST e receber o JSON.</li>
+        <li>DataTables para redesenhar as linhas sem reinicializar o componente.</li>
+        <li>Chart.js para atualizar o gráfico sem recriar a página.</li>
+        <li>Bootstrap Modal para confirmar a ação.</li>
+      </ul>
+      <p class="muted small">
+        A implementação reutiliza as dependências já presentes no projeto. O endpoint versionado
+        usa o banco compartilhado e não requer coluna ou migração.
+      </p>
+    </section>
+
+    <section class="section" id="validacao">
+      <h2>Validação</h2>
+      <ul>
+        <li><code>dotnet build .\WebApi\WebApi.csproj --no-restore</code>: concluído sem avisos ou erros.</li>
+        <li><code>dotnet build .\WebApp\WebApp.csproj --no-restore</code>: concluído sem avisos ou erros.</li>
+        <li><code>git diff --check</code>: concluído sem problemas de formatação.</li>
+        <li>Teste de integração isolado do endpoint PATCH: inativação, reativação e repetição idempotente confirmadas.</li>
+      </ul>
+      <p class="muted small">
+        A compilação verifica o controller e as views Razor. O teste de integração usou um banco
+        temporário; a interface ainda não foi validada visualmente em um navegador.
+      </p>
+    </section>
+
+    <section class="section" id="arquivos">
+      <h2>Arquivos relacionados</h2>
+      <ul class="file-links">
+        <li><a href="../WebApp/Controllers/VendedorAppController.cs">Controller VendedorApp</a></li>
+        <li><a href="../WebApp/Views/VendedorApp/Index.cshtml">View do painel e do DataTable</a></li>
+        <li><a href="../WebApp/wwwroot/css/datatable.css">Estilos do DataTable</a></li>
+        <li><a href="../WebApi/Controllers/v1/VendedorController.cs">API de vendedores v1</a></li>
+        <li><a href="../WebApi/Contracts/VendedorStatusRequest.cs">Contrato de estado do vendedor</a></li>
+        <li><a href="../README.md">README do projeto</a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
