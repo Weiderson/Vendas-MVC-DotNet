@@ -33,7 +33,7 @@ namespace WebApi.infrastructure
             modelBuilder.Entity<Projecao>(entity =>
             {
                 entity.HasKey(e => e.Id);
-
+                entity.HasIndex(e => e.Ano).IsUnique();
             });                   
 
             OnModelCreatingPartial(modelBuilder);

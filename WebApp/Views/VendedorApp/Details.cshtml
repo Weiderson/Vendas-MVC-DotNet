@@ -17,7 +17,20 @@
         <div class="vendedor-details-identity">
             <h3 class="mb-2">@Html.DisplayFor(model => model.NomeCompleto)</h3>
             <div class="details-status-label">Situação</div>
-            <span class="badge text-bg-light border">@Html.DisplayFor(model => model.Situacao)</span>
+            @if (Model.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
+            {
+                <span class="badge text-bg-light border">
+                    <i class="fa-solid fa-circle-check situation-active" aria-hidden="true"></i>
+                    Ativo
+                </span>
+            }
+            else
+            {
+                <span class="badge text-bg-light border">
+                    <i class="fa-solid fa-circle-xmark situation-inactive" aria-hidden="true"></i>
+                    Inativo
+                </span>
+            }
         </div>
     </div>
     <h4 class="details-section-heading">Dados do vendedor</h4>

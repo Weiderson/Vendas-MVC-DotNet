@@ -27,22 +27,17 @@ namespace WebApi.Controllers.v2
         [HttpGet]
         public async Task<IActionResult> Get()
         {
-            try
-            {
-                _logger.Log(LogLevel.Information, "Buscando registros.");
+            _logger.LogInformation("Buscando vendedores ativos.");
 
-                var _clientes = await _db.Vendedores.Where(c => c.DtExclusao == null).ToListAsync();
+            var vendedores = await _db.Vendedores
+                .Where(v => v.Situacao == "Ativo")
+                .ToListAsync();
 
-                if (!_clientes.Any())
-                    return NotFound("Lista de vendedores nula ou vazia.");
+            if (vendedores.Count == 0)
+                return NotFound("Lista de vendedores vazia.");
 
-                return Ok(_clientes);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registros.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            _logger.LogInformation("Retornando {QuantidadeVendedores} vendedores.", vendedores.Count);
+            return Ok(vendedores);
         }
 
 
@@ -50,23 +45,14 @@ namespace WebApi.Controllers.v2
         [Route("{id}")]
         public async Task<IActionResult> Get(long id)
         {
-            try
-            {
-                _logger.Log(LogLevel.Information, "Buscando registro.");
-                var _cliente = await _db.Vendedores.FirstOrDefaultAsync(f => f.Id == id);
+            _logger.LogInformation("Buscando vendedor {VendedorId}.", id);
+            var vendedor = await _db.Vendedores.FirstOrDefaultAsync(v => v.Id == id);
 
-                if (_cliente == null)
-                    return BadRequest("Vendedor não pode ser nulo.");
+            if (vendedor == null)
+                return NotFound("Vendedor inexistente.");
 
-                _logger.Log(LogLevel.Information, "Registro retornado.");
-
-                return Ok(_cliente);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registro.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            _logger.LogInformation("Vendedor {VendedorId} retornado.", id);
+            return Ok(vendedor);
         }
 
 
@@ -74,32 +60,28 @@ namespace WebApi.Controllers.v2
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {
-            try
-            {
-                _logger.LogInformation("Excluindo registro - físico.");
+            _logger.LogInformation("Excluindo fisicamente o vendedor {VendedorId}.", id);
 
-                var _cliente = await _db.Vendedores.FindAsync(id);
+            var vendedor = await _db.Vendedores.FindAsync(id);
 
-                if (_cliente == null)
-                    return BadRequest("Vendedor não pode ser nulo.");
+            if (vendedor == null)
+                return NotFound("Vendedor inexistente.");
 
-                var _vendas = await _db.Vendas.Where(a => a.VendedorId == id).CountAsync();
+            var quantidadeVendas = await _db.Vendas
+                .Where(v => v.VendedorId == id)
+                .CountAsync();
 
-                if (_vendas > 0)
-                    return BadRequest("Vendedor possui vendas.");
+            if (quantidadeVendas > 0)
+                return Conflict("O vendedor possui vendas e não pode ser excluído fisicamente.");
 
-                _db.Vendedores.Entry(_cliente).State = EntityState.Deleted;
-                await _db.SaveChangesAsync();
+            if (await _db.Fotos.AnyAsync(foto => foto.VendedorId == id))
+                return Conflict("O vendedor possui fotos e não pode ser excluído fisicamente.");
 
-                    _logger.LogInformation("Registro excluído - físico.");
-               
-                return Ok();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registro.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            _db.Vendedores.Entry(vendedor).State = EntityState.Deleted;
+            await _db.SaveChangesAsync();
+
+            _logger.LogInformation("Vendedor {VendedorId} excluído fisicamente.", id);
+            return Ok();
         }
 
 

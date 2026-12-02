@@ -36,6 +36,10 @@ public sealed class ApiTokenController : ControllerBase
         {
             return Unauthorized();
         }
+        if (!user.EmailConfirmed)
+        {
+            return Unauthorized();
+        }
 
         var signInResult = await _signInManager.CheckPasswordSignInAsync(
             user,

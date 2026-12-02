@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.AspNetCore.HttpOverrides;
 using RazorClassLibrary;
 using WebApp.Data;
 using WebApp.Models;
@@ -9,9 +10,38 @@ using WebApp.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var configuredWebApiBaseUrl = builder.Configuration["WebApi:BaseUrl"]
+    ?? throw new InvalidOperationException(
+        "WebApi:BaseUrl is not configured for the current environment.");
+if (!Uri.TryCreate(configuredWebApiBaseUrl, UriKind.Absolute, out var webApiBaseUri)
+    || webApiBaseUri is null
+    || (webApiBaseUri.Scheme != Uri.UriSchemeHttp && webApiBaseUri.Scheme != Uri.UriSchemeHttps)
+    || !string.IsNullOrEmpty(webApiBaseUri.UserInfo))
+{
+    throw new InvalidOperationException(
+        "WebApi:BaseUrl must be an absolute HTTP or HTTPS URL without embedded credentials.");
+}
+
+if (!builder.Environment.IsDevelopment() && webApiBaseUri.Scheme != Uri.UriSchemeHttps)
+{
+    throw new InvalidOperationException("WebApi:BaseUrl must use HTTPS outside Development.");
+}
+
+if (!webApiBaseUri.AbsoluteUri.EndsWith("/", StringComparison.Ordinal))
+{
+    webApiBaseUri = new Uri(webApiBaseUri.AbsoluteUri + "/", UriKind.Absolute);
+}
+
+var webApiClientSettings = new WebApiClientSettings(webApiBaseUri);
+
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
-builder.Services.AddHttpClient();
+builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(webApiClientSettings);
+builder.Services.AddHttpClient(WebApiClientSettings.ClientName, client =>
+{
+    client.BaseAddress = webApiClientSettings.BaseAddress;
+});
 builder.Services.UrlRout("/About");
 
 var localUsersConnectionString = builder.Configuration.GetConnectionString("LocalUsersDatabase")
@@ -20,7 +50,7 @@ var localUsersConnection = new SqliteConnectionStringBuilder(localUsersConnectio
 localUsersConnection.DataSource = Path.GetFullPath(
     Path.Combine(builder.Environment.ContentRootPath, localUsersConnection.DataSource));
 
-// SQLite uses a separate context so the existing SQL Server Identity migrations remain isolated.
+// SQLite uses a separate context for Identity data.
 builder.Services
     .AddDbContext<SqliteUserContext>(options =>
     {
@@ -38,7 +68,6 @@ builder.Services
     .AddDbContext<WebApp.Data.AppContext>(options =>
     {
         options.UseSqlite(localDatabaseConnection.ToString());
-        // options.UseSqlServer(builder.Configuration.GetConnectionString("VendedorConnection"));
     });
 
 builder.Services
@@ -51,6 +80,9 @@ builder.Services
             options.Password.RequireLowercase = false;
 
             options.User.RequireUniqueEmail = true;
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             options.SignIn.RequireConfirmedAccount = false;
             options.SignIn.RequireConfirmedEmail = true;
             options.SignIn.RequireConfirmedPhoneNumber = false;
@@ -59,8 +91,19 @@ builder.Services
     .AddDefaultTokenProviders();
 builder.Services.AddTransient<IAccountEmailSender, SmtpAccountEmailSender>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IPainelVendedoresService, PainelVendedoresService>();
+builder.Services.AddScoped<ProjecaoApiService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IVendaApiService, VendaApiService>();
+builder.Services.AddScoped<VendedorApiService>();
 
 var app = builder.Build();
+
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+    ForwardLimit = 1
+});
 
 using (var scope = app.Services.CreateScope())
 {

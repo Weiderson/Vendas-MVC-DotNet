@@ -42,6 +42,33 @@ public static class SqliteMigrationBootstrapper
         }
 
         context.Database.Migrate();
+        NormalizeSellerSituations(context);
+    }
+
+    private static void NormalizeSellerSituations(SqliteContext context)
+    {
+        var utcNow = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'");
+
+        context.Database.ExecuteSqlInterpolated(
+            $"""
+            UPDATE "Vendedores"
+            SET "Situacao" = 'Ativo',
+                "DtExclusao" = NULL,
+                "DtAlteracao" = {utcNow}
+            WHERE LOWER(TRIM("Situacao")) = 'ativo';
+            """);
+
+        context.Database.ExecuteSqlInterpolated(
+            $"""
+            UPDATE "Vendedores"
+            SET "Situacao" = 'Inativo',
+                "DtExclusao" = CASE
+                    WHEN "DtExclusao" IS NULL THEN {utcNow}
+                    ELSE "DtExclusao"
+                END,
+                "DtAlteracao" = {utcNow}
+            WHERE LOWER(TRIM("Situacao")) = 'inativo';
+            """);
     }
 
     private static HashSet<string> ReadBusinessTableNames(DbConnection connection)

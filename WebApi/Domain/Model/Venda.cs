@@ -14,11 +14,11 @@ namespace WebApi.Domain.Model
 
         public long VendedorId { get; set; }
 
-        public string Descricao { get; set; }
+        public string Descricao { get; set; } = null!;
         public Decimal Valor { get; set; }      
 
         [SwaggerIgnore]
-        public DateTime DtInclusao { get; set; } = DateTime.Now;
+        public DateTime DtInclusao { get; set; } = DateTime.UtcNow;
 
         [SwaggerIgnore]
         public DateTime? DtAlteracao { get; set; }

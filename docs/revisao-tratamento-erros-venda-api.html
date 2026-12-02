@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explicação das mudanças no tratamento de erros e nas dependências da tela API Venda.">
+  <title>Tratamento de erros na tela API Venda</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #f5f7fb;
+      --surface: #fff;
+      --text: #172033;
+      --muted: #536176;
+      --border: #d7deea;
+      --accent: #1456a0;
+      --accent-soft: #e8f1fc;
+      --warning: #8a5310;
+      --warning-soft: #fff3df;
+      --code: #eef2f8;
+      --before: #9a3e32;
+      --after: #217047;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #111722;
+        --surface: #192230;
+        --text: #e7edf6;
+        --muted: #a7b3c5;
+        --border: #344154;
+        --accent: #8bbcff;
+        --accent-soft: #1c3049;
+        --warning: #ffd08a;
+        --warning-soft: #42321c;
+        --code: #202c3c;
+        --before: #ff9a8d;
+        --after: #82d6a5;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: clamp(18px, 4vw, 48px);
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    main { max-width: 960px; margin: 0 auto; }
+    h1 { margin: 8px 0 12px; font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.2; }
+    h2 { margin: 0 0 12px; font-size: 1.4rem; }
+    h3 { margin: 20px 0 8px; font-size: 1.08rem; }
+    p { margin: 8px 0; }
+    li + li { margin-top: 6px; }
+    code, pre { font-family: Consolas, "Courier New", monospace; }
+    code { overflow-wrap: anywhere; }
+    a { color: var(--accent); }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .intro { max-width: 780px; color: var(--muted); font-size: 1.08rem; }
+    .section {
+      margin-top: 20px;
+      padding: clamp(16px, 2.5vw, 24px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .warning {
+      border-left: 4px solid var(--warning);
+      background: var(--warning-soft);
+    }
+
+    .muted { color: var(--muted); }
+    .before-label { color: var(--before); font-weight: 700; }
+    .after-label { color: var(--after); font-weight: 700; }
+
+    pre {
+      overflow-x: auto;
+      margin: 12px 0 0;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--code);
+      font-size: 0.9rem;
+      line-height: 1.55;
+      tab-size: 4;
+    }
+
+    nav { margin-top: 16px; }
+    nav a + a::before { content: " · "; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Revisão de código</p>
+      <h1>Tratamento de erros na tela API Venda</h1>
+      <p class="intro">
+        Esta mudança melhora a forma como falhas inesperadas são registradas e apresentadas
+        na tela <code>/VendaAPI</code>, além de remover uma dependência de banco de dados que
+        o controlador não utilizava.
+      </p>
+      <p class="muted">Arquivo principal: <code>WebApp/Controllers/VendaApiController.cs</code></p>
+      <nav aria-label="Navegação do documento">
+        <a href="#catch">Tratamento de erros</a>
+        <a href="#contexto">Contexto não utilizado</a>
+        <a href="#fluxo">Fluxo preservado</a>
+        <a href="#banco">Decisão sobre o banco</a>
+      </nav>
+    </header>
+
+    <section class="section" id="catch">
+      <h2>1. O que acontecia antes no <code>catch</code></h2>
+      <p class="before-label">Código anterior</p>
+      <pre><code>catch (Exception ex)
+{
+    return View(
+        "ErroAPI",
+        new ErroAPIViewModel
+        {
+            Erro = true,
+            Mensagem = ex.Message,
+            StatusCode = (int)HttpStatusCode.InternalServerError,
+            Url = Uri.ToString(),
+            Site = "API Web"
+        });
+}</code></pre>
+      <p>
+        O bloco capturava uma exceção, mas não a registrava nos logs. Ao mesmo tempo,
+        copiava <code>ex.Message</code> para <code>Mensagem</code>, que é exibida pela página
+        de erro. Dependendo da falha, esse texto pode conter detalhes técnicos internos,
+        como informações de conexão, caminhos ou mensagens de bibliotecas.
+      </p>
+
+      <h3>Correção aplicada</h3>
+      <p class="after-label">Código atual</p>
+      <pre><code>catch (Exception ex)
+{
+    _logger.LogError(ex, "Falha inesperada ao carregar vendas pela API.");
+    return View(
+        "ErroAPI",
+        new ErroAPIViewModel
+        {
+            Erro = true,
+            Mensagem = "Não foi possível carregar as vendas no momento. Tente novamente mais tarde.",
+            StatusCode = (int)HttpStatusCode.InternalServerError,
+            Url = _apiBaseAddress.ToString(),
+            Site = "API Web"
+        });
+}</code></pre>
+      <ul>
+        <li><code>LogError</code> guarda a exceção para diagnóstico nos logs do servidor.</li>
+        <li>A tela recebe uma mensagem simples, sem expor o texto interno da exceção.</li>
+        <li>Falhas inesperadas continuam sendo apresentadas com status HTTP 500.</li>
+      </ul>
+      <aside class="section callout">
+        <strong>Detalhe importante:</strong> o objeto <code>ex</code> passado ao logger inclui
+        os detalhes técnicos da exceção. Eles ficam nos logs, em vez de serem enviados na
+        mensagem mostrada ao usuário.
+      </aside>
+    </section>
+
+    <section class="section" id="contexto">
+      <h2>2. Remoção do <code>DbContext</code> não utilizado</h2>
+      <p class="before-label">Antes</p>
+      <pre><code>private readonly Data.AppContext _db;
+
+public VendaAPIController(
+    Data.AppContext db,
+    UserManager&lt;Users&gt; userManager,
+    IJwtTokenService jwtTokenService)
+{
+    _db = db;
+    this.userManager = userManager;
+    this.jwtTokenService = jwtTokenService;
+}</code></pre>
+      <p>
+        O controlador declarava e recebia <code>Data.AppContext</code>, mas não lia nem
+        gravava dados por meio de <code>_db</code>. A tela obtém as vendas chamando o endpoint
+        da API. Por isso, essa dependência só aumentava o acoplamento com o banco de negócio
+        e não contribuía para a ação.
+      </p>
+
+      <h3>Depois</h3>
+      <pre><code>private readonly UserManager&lt;Users&gt; userManager;
+private readonly IJwtTokenService jwtTokenService;
+private readonly IHttpClientFactory _httpClientFactory;
+private readonly ILogger&lt;VendaAPIController&gt; _logger;
+private readonly Uri _apiBaseAddress;
+
+public VendaAPIController(
+    UserManager&lt;Users&gt; userManager,
+    IJwtTokenService jwtTokenService,
+    IHttpClientFactory httpClientFactory,
+    WebApiClientSettings webApiClientSettings,
+    ILogger&lt;VendaAPIController&gt; logger)
+{
+    this.userManager = userManager;
+    this.jwtTokenService = jwtTokenService;
+    _httpClientFactory = httpClientFactory;
+    _logger = logger;
+    _apiBaseAddress = webApiClientSettings.BaseAddress;
+}</code></pre>
+      <p>
+        O <code>AppContext</code> foi removido do construtor. O <code>ILogger</code> foi
+        incluído para registrar falhas. <code>UserManager</code> continua necessário para
+        localizar o usuário autenticado, e <code>IJwtTokenService</code> continua emitindo
+        o token usado na chamada à API.
+      </p>
+      <p>
+        <code>WebApiClientSettings</code> fornece o endereço base validado pela configuração
+        central do WebApp. Em Development, o valor padrão continua sendo
+        <code>http://localhost:5152/</code>; nos demais ambientes, o endereço HTTPS deve
+        ser informado em <code>WebApi__BaseUrl</code>.
+      </p>
+
+      <h3>Criação do cliente HTTP</h3>
+      <p class="before-label">Antes</p>
+      <pre><code>using (var client = new HttpClient())</code></pre>
+      <p class="after-label">Depois</p>
+      <pre><code>using (var client = _httpClientFactory.CreateClient(WebApiClientSettings.ClientName))</code></pre>
+      <p>
+        O controlador usa o cliente nomeado configurado no WebApp. A fábrica gerencia o
+        ciclo de vida dos handlers HTTP; a URL base vem de configuração e o timeout padrão
+        da tela de vendas não foi alterado.
+      </p>
+    </section>
+
+    <section class="section" id="fluxo">
+      <h2>3. O que permaneceu igual</h2>
+      <ol>
+        <li>A ação continua validando o usuário autenticado e criando o JWT.</li>
+        <li>A tela continua buscando as vendas em <code>GET /api/v1/venda</code>.</li>
+        <li>
+          Se a API responder com um status de erro, a ação continua apresentando a página
+          <code>ErroAPI</code> com o status retornado pela API.
+        </li>
+        <li>
+          O novo <code>catch</code> trata falhas inesperadas no processamento e não altera o
+          caminho de sucesso nem o formato das vendas exibidas.
+        </li>
+      </ol>
+      <p class="muted">
+        Em resumo: a exceção técnica continua disponível para diagnóstico interno, enquanto
+        a interface mostra uma orientação segura e compreensível.
+      </p>
+    </section>
+
+    <section class="section warning" id="banco">
+      <h2>4. Nota sobre a decisão de banco de dados</h2>
+      <p>
+        A frase sobre manter as migrações e os pacotes do SQL Server intactos era provisória
+        e antecedeu a confirmação do usuário. Depois, foi solicitado remover essa
+        compatibilidade; por isso, o suporte legado ao SQL Server foi removido em uma etapa
+        separada. O SQLite continua sendo o provedor usado pelo projeto.
+      </p>
+      <p>
+        Essa decisão não fez parte da alteração do <code>catch</code> nem mudou o fluxo da
+        tela API Venda descrito acima.
+      </p>
+    </section>
+
+    <footer class="section muted">
+      <p>Resumo: erros inesperados agora são registrados no servidor e exibidos de forma segura; a dependência de banco sem uso foi removida.</p>
+    </footer>
+  </main>
+</body>
+</html>

@@ -17,31 +17,25 @@ namespace WebApi.Controllers.v1
         private readonly Context _db;
         private readonly ILogger<VendedorController> _logger;
 
-        public VendedorController(Context db, ILogger<VendedorController> iLogger)
+        public VendedorController(Context db, ILogger<VendedorController> logger)
         {
             _db = db;
-            _logger = iLogger;
+            _logger = logger;
         }
 
         [HttpGet]
-        public async Task<IActionResult> Get()
+        public async Task<IActionResult> Get([FromQuery] bool incluirInativos = false)
         {
-            try
-            {
-                _logger.Log(LogLevel.Information, "Buscando registros.");
-                
-                var _vendedores = await _db.Vendedores.Where(c => c.DtExclusao == null).ToListAsync();
+            _logger.LogInformation("Buscando vendedores. Incluir inativos: {IncluirInativos}.", incluirInativos);
 
-                if (!_vendedores.Any())
-                    return NotFound("Lista de vendedores nula ou vazia.");
+            var vendedores = await _db.Vendedores
+                .Where(v => incluirInativos || v.Situacao == "Ativo")
+                .ToListAsync();
 
-                return Ok(_vendedores);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registros.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            if (vendedores.Count == 0 && !incluirInativos)
+                return NotFound("Lista de vendedores vazia.");
+
+            return Ok(vendedores);
         }
 
 
@@ -49,89 +43,70 @@ namespace WebApi.Controllers.v1
         [Route("{id}")]
         public async Task<IActionResult> Get(long id)
         {
-            try
-            {
-                _logger.Log(LogLevel.Information, "Buscando registro.");
-              
-                var _vendedor = await _db.Vendedores.FirstOrDefaultAsync(f => f.Id == id);
+            _logger.LogInformation("Buscando vendedor {VendedorId}.", id);
 
-                if (_vendedor == null)
-                    return BadRequest("Vendedor inexistente.");
+            var vendedor = await _db.Vendedores.FirstOrDefaultAsync(v => v.Id == id);
 
-                _logger.Log(LogLevel.Information, "Registro retornado.");
+            if (vendedor == null)
+                return NotFound("Vendedor inexistente.");
 
-                return Ok(_vendedor); 
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registro.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            _logger.LogInformation("Vendedor {VendedorId} retornado.", id);
+            return Ok(vendedor);
         }
 
 
         [HttpPost]
         public async Task<IActionResult> Add(Vendedor vendedor)
         {
-            try
-            {
-                _logger.Log(LogLevel.Error, "Adicionando registro.");
+            _logger.LogInformation("Adicionando vendedor.");
 
-                if (vendedor == null)
-                    return BadRequest("Vendedor não pode ser nulo.");
+            if (vendedor == null)
+                return BadRequest("Vendedor não pode ser nulo.");
 
-                vendedor.Id = null;                
+            if (vendedor.DocumentoTipo.Trim().Equals("CPF", StringComparison.OrdinalIgnoreCase)
+                && !Cpf.IsValid(vendedor.DocumentoNumero))
+                return BadRequest("CPF inválido. Informe 11 dígitos ou use o formato 000.000.000-00.");
 
-                await _db.Vendedores.AddAsync(vendedor);
-                await _db.SaveChangesAsync();
+            vendedor.Id = null;
 
-                _logger.Log(LogLevel.Error, "Registro adicionado.");
+            await _db.Vendedores.AddAsync(vendedor);
+            await _db.SaveChangesAsync();
 
-                return Ok();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registro.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
-        }           
+            _logger.LogInformation("Vendedor {VendedorId} adicionado.", vendedor.Id);
+            return Ok();
+        }
 
-        
         [HttpPut]
-        public async Task<IActionResult> Update(Vendedor vendedor)
+        public async Task<IActionResult> Update(Vendedor vendedor, [FromQuery] bool preservarSituacao = false)
         {
-            try
-            {
-                _logger.Log(LogLevel.Information, "Atualizando registro.");
+            _logger.LogInformation("Atualizando vendedor {VendedorId}.", vendedor?.Id);
 
-                if (vendedor == null)
-                    return BadRequest("Vendedor não pode ser nulo.");
+            if (vendedor == null)
+                return BadRequest("Vendedor não pode ser nulo.");
 
-                var _vendedor = await _db.Vendedores.FindAsync(vendedor.Id);
-                if (_vendedor == null)
-                    return BadRequest("Vendedor inexistente.");
+            if (vendedor.DocumentoTipo.Trim().Equals("CPF", StringComparison.OrdinalIgnoreCase)
+                && !Cpf.IsValid(vendedor.DocumentoNumero))
+                return BadRequest("CPF inválido. Informe 11 dígitos ou use o formato 000.000.000-00.");
 
-                _vendedor.NomeCompleto = vendedor.NomeCompleto;
-                _vendedor.DocumentoTipo = vendedor.DocumentoTipo;   
-                _vendedor.DocumentoNumero = vendedor.DocumentoNumero;
-                _vendedor.Telefone = vendedor.Telefone;
-                _vendedor.Relacionamento = vendedor.Relacionamento;
-                _vendedor.Situacao = vendedor.Situacao;
-                _vendedor.Email = vendedor.Email;
-                _vendedor.DtAlteracao = DateTime.Now;
+            var vendedorAtual = await _db.Vendedores.FindAsync(vendedor.Id);
+            if (vendedorAtual == null)
+                return NotFound("Vendedor inexistente.");
 
-                _db.Vendedores.Update(_vendedor);
-                _db.SaveChanges();                  
-               
-                _logger.Log(LogLevel.Information, "Registro atualizado.");
+            vendedorAtual.NomeCompleto = vendedor.NomeCompleto;
+            vendedorAtual.DocumentoTipo = vendedor.DocumentoTipo;
+            vendedorAtual.DocumentoNumero = vendedor.DocumentoNumero;
+            vendedorAtual.Telefone = vendedor.Telefone;
+            vendedorAtual.Relacionamento = vendedor.Relacionamento;
+            if (!preservarSituacao)
+                vendedorAtual.Situacao = vendedor.Situacao;
+            vendedorAtual.Email = vendedor.Email;
+            vendedorAtual.DtAlteracao = DateTime.UtcNow;
 
-                return Ok();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registro.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            _db.Vendedores.Update(vendedorAtual);
+            await _db.SaveChangesAsync();
+
+            _logger.LogInformation("Vendedor {VendedorId} atualizado.", vendedor.Id);
+            return Ok();
         }
 
 
@@ -141,9 +116,12 @@ namespace WebApi.Controllers.v1
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> UpdateStatus(
             long id,
-            [FromBody] VendedorStatusRequest request)
+            [FromBody] VendedorStatusRequest request,
+            CancellationToken cancellationToken)
         {
-            var vendedor = await _db.Vendedores.FindAsync(id);
+            var vendedor = await _db.Vendedores.FindAsync(
+                [id],
+                cancellationToken);
             if (vendedor == null)
                 return NotFound();
 
@@ -151,13 +129,15 @@ namespace WebApi.Controllers.v1
                 return BadRequest("O campo 'ativo' é obrigatório.");
 
             var deveFicarAtivo = request.Ativo.Value;
-            var estaAtivo = vendedor.DtExclusao == null;
+            var estaAtivo = vendedor.Situacao
+                .Equals("Ativo", StringComparison.OrdinalIgnoreCase);
             if (deveFicarAtivo == estaAtivo)
                 return NoContent();
 
-            vendedor.DtExclusao = deveFicarAtivo ? null : DateTime.Now;
-            vendedor.DtAlteracao = DateTime.Now;
-            await _db.SaveChangesAsync();
+            vendedor.DtExclusao = deveFicarAtivo ? null : DateTime.UtcNow;
+            vendedor.DtAlteracao = DateTime.UtcNow;
+            vendedor.Situacao = deveFicarAtivo ? "Ativo" : "Inativo";
+            await _db.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Status do vendedor {VendedorId} atualizado para {Status}.",
@@ -171,29 +151,20 @@ namespace WebApi.Controllers.v1
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {
-            try
-            {
-                _logger.LogInformation("Excluindo registro.");
+            _logger.LogInformation("Inativando vendedor {VendedorId}.", id);
 
-                var _vendedor = await _db.Vendedores.FindAsync(id);
+            var vendedor = await _db.Vendedores.FindAsync(id);
 
-                if (_vendedor == null)
-                    return NotFound("Vendedor inexistente.");
+            if (vendedor == null)
+                return NotFound("Vendedor inexistente.");
 
-                _vendedor.DtExclusao = DateTime.Now;
-                _vendedor.DtAlteracao = DateTime.Now;
-                _db.Vendedores.Update(_vendedor);
-                await _db.SaveChangesAsync();
+            vendedor.DtExclusao = DateTime.UtcNow;
+            vendedor.DtAlteracao = DateTime.UtcNow;
+            _db.Vendedores.Update(vendedor);
+            await _db.SaveChangesAsync();
 
-                _logger.LogInformation("Registro excluído - logico.");
-
-                return Ok();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registro.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            _logger.LogInformation("Vendedor {VendedorId} inativado.", id);
+            return Ok();
         }
 
     }

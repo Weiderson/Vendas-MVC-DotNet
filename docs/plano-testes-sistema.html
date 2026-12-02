@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Plano de testes ponta a ponta para o WebApp, WebApi, autenticação, banco SQLite e implantação.">
+  <title>Plano de testes do sistema</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #f5f7fb;
+      --surface: #ffffff;
+      --text: #172033;
+      --muted: #536176;
+      --border: #d7deea;
+      --accent: #1456a0;
+      --accent-soft: #e8f1fc;
+      --warning: #8a5310;
+      --warning-soft: #fff3df;
+      --code: #eef2f8;
+      --success: #217047;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #111722;
+        --surface: #192230;
+        --text: #e7edf6;
+        --muted: #a7b3c5;
+        --border: #344154;
+        --accent: #8bbcff;
+        --accent-soft: #1c3049;
+        --warning: #ffd08a;
+        --warning-soft: #42321c;
+        --code: #202c3c;
+        --success: #82d6a5;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: clamp(18px, 4vw, 48px);
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    main { max-width: 1100px; margin: 0 auto; }
+    h1 { margin: 8px 0 12px; font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.2; }
+    h2 { margin: 0 0 12px; font-size: 1.4rem; }
+    h3 { margin: 18px 0 8px; }
+    p { margin: 8px 0; }
+    li + li { margin-top: 6px; }
+    code { font-family: Consolas, "Courier New", monospace; overflow-wrap: anywhere; }
+    a { color: var(--accent); }
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+    .intro { max-width: 850px; color: var(--muted); font-size: 1.08rem; }
+    .section {
+      margin-top: 20px;
+      padding: clamp(16px, 2.5vw, 24px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); }
+    .warning { border-left: 4px solid var(--warning); background: var(--warning-soft); }
+    .muted { color: var(--muted); }
+    .success { color: var(--success); font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 10px 12px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    nav { margin-top: 16px; }
+    nav a + a::before { content: " · "; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Validação ponta a ponta</p>
+      <h1>Plano de testes do sistema</h1>
+      <p class="intro">
+        Matriz para validar o WebApp, a WebApi, os bancos SQLite, a identidade,
+        os endpoints protegidos por JWT, a interface, os dados gráficos e a implantação.
+      </p>
+      <nav aria-label="Navegação do documento">
+        <a href="#prioridade">Ordem</a>
+        <a href="#matriz">Matriz</a>
+        <a href="#automacao">Automação</a>
+        <a href="#criterios">Critérios</a>
+      </nav>
+    </header>
+
+    <section class="section" id="prioridade">
+      <h2>1. Ordem de execução</h2>
+      <ol>
+        <li>Compilação e inicialização dos dois projetos.</li>
+        <li>Banco, migração, bootstrap e dados iniciais.</li>
+        <li>Cadastro, confirmação, login, lockout e redefinição de senha.</li>
+        <li>Emissão e validação de JWT.</li>
+        <li>Endpoints REST de vendedores, vendas, projeções e fotos.</li>
+        <li>Painel, DataTable, indicadores, gráfico e atualização sem reload.</li>
+        <li>Configuração HTTPS, URLs de implantação e comunicação entre serviços.</li>
+      </ol>
+    </section>
+
+    <section class="section" id="matriz">
+      <h2>2. Matriz de testes</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Área</th>
+              <th>Caso de teste</th>
+              <th>Resultado esperado</th>
+              <th>Tipo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Build</td>
+              <td>Compilar WebApp e WebApi.</td>
+              <td>Build concluído sem erros e sem avisos novos.</td>
+              <td>Automático</td>
+            </tr>
+            <tr>
+              <td>SQLite</td>
+              <td>Iniciar banco vazio e banco existente.</td>
+              <td>Migração cria ou valida o schema sem perder dados.</td>
+              <td>Integração</td>
+            </tr>
+            <tr>
+              <td>Cadastro</td>
+              <td>Cadastrar e-mail novo e e-mail duplicado.</td>
+              <td>Primeiro cria conta; segundo informa duplicidade.</td>
+              <td>Automático/UI</td>
+            </tr>
+            <tr>
+              <td>Confirmação</td>
+              <td>Confirmar link válido, expirado e já utilizado.</td>
+              <td>Somente o válido confirma; restantes são rejeitados com mensagem segura.</td>
+              <td>Automático/UI</td>
+            </tr>
+            <tr>
+              <td>Login web</td>
+              <td>Senha correta, incorreta e conta não confirmada.</td>
+              <td>Acesso esperado, mensagem segura e confirmação exigida.</td>
+              <td>Automático/UI</td>
+            </tr>
+            <tr>
+              <td>Lockout</td>
+              <td>Executar cinco tentativas inválidas seguidas.</td>
+              <td>Conta bloqueada por quinze minutos; senha redefine bloqueio e contador.</td>
+              <td>Automático/UI</td>
+            </tr>
+            <tr>
+              <td>JWT</td>
+              <td>Gerar token para conta confirmada; validar issuer, audience, validade e assinatura.</td>
+              <td>Token válido por quinze minutos e sem dados de conta não confirmada.</td>
+              <td>Automático</td>
+            </tr>
+            <tr>
+              <td>API Auth</td>
+              <td>Login sem e-mail confirmado, senha correta, senha inválida e usuário inexistente.</td>
+              <td>Todos retornam <code>401</code> sem revelar detalhes.</td>
+              <td>Integração</td>
+            </tr>
+            <tr>
+              <td>Vendedores</td>
+              <td>Listar, consultar, adicionar, atualizar, inativar e reativar.</td>
+              <td>Códigos e estado persistido conforme o recurso existente.</td>
+              <td>Integração</td>
+            </tr>
+            <tr>
+              <td>Vendas</td>
+              <td>Adicionar venda com vendedor válido e inválido; valor zero ou negativo.</td>
+              <td>Somente dados válidos são persistidos.</td>
+              <td>Integração</td>
+            </tr>
+            <tr>
+              <td>Projeções</td>
+              <td>Criar ano inválido, ano duplicado e valor negativo ou zero.</td>
+              <td>Rejeição com <code>400</code>; consulta ausente retorna <code>404</code>.</td>
+              <td>Integração</td>
+            </tr>
+            <tr>
+              <td>Fotos</td>
+              <td>Enviar PNG/JPEG válido, arquivo grande, assinatura falsa e vendedor inexistente.</td>
+              <td>Arquivo válido aceita; demais casos retornam respostas específicas.</td>
+              <td>Integração</td>
+            </tr>
+            <tr>
+              <td>UI vendas</td>
+              <td>Carregar a página e verificar erro de API indisponível.</td>
+              <td>Lista ou página de erro segura; nenhuma exceção aparece ao usuário.</td>
+              <td>UI</td>
+            </tr>
+            <tr>
+              <td>UI vendedores</td>
+              <td>Inativar, reativar e alternar “Exibir inativos”.</td>
+              <td>DataTable e indicadores são atualizados sem reload.</td>
+              <td>UI</td>
+            </tr>
+            <tr>
+              <td>Gráficos</td>
+              <td>Comparar totais, projeção, melhores desempenhos e percentuais após mudanças.</td>
+              <td>Todos os componentes refletem o mesmo estado do banco.</td>
+              <td>UI/integrado</td>
+            </tr>
+            <tr>
+              <td>Implantação</td>
+              <td>Validar URLs ausentes, HTTP fora de Development e HTTPS válido.</td>
+              <td>Falha clara na inicialização ou comunicação HTTPS bem-sucedida.</td>
+              <td>Configuração</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="automacao">
+      <h2>3. Automação recomendada</h2>
+      <aside class="section callout">
+        <strong>Prioridade inicial:</strong> criar projeto de testes xUnit com EF Core SQLite
+        em memória temporária e injeção dos serviços da aplicação. Depois, adicionar testes
+        de integração HTTP com ambiente isolado.
+      </aside>
+      <h3>Primeira entrega</h3>
+      <ul>
+        <li>JWT: emissão, claims, validade e rejeição de conta não confirmada.</li>
+        <li>Lockout: contador, bloqueio e liberação após redefinição.</li>
+        <li>Vendedores: inativação, reativação e inexistência.</li>
+        <li>Vendas: validação de vendedor e valor.</li>
+        <li>Projeções: ano e existência do recurso.</li>
+        <li>Fotos: limite, tipo e assinatura.</li>
+      </ul>
+      <h3>Segunda entrega</h3>
+      <ul>
+        <li>Integração WebApi com banco SQLite temporário.</li>
+        <li>Integração WebApp com Identity e HttpClient fake.</li>
+        <li>Teste de UI manual ou Playwright para o painel.</li>
+      </ul>
+    </section>
+
+    <section class="section" id="criterios">
+      <h2>4. Critérios de conclusão</h2>
+      <ul>
+        <li>Zero falha nos cenários críticos.</li>
+        <li>Sem exceção de banco ou segredo exposto ao usuário.</li>
+        <li>Build dos projetos sem avisos nem erros.</li>
+        <li>URL, JWT, lockout e confirmação validados em Development e no formato HTTPS de produção.</li>
+        <li>Dados do painel permanecem consistentes após inativar ou reativar vendedor.</li>
+      </ul>
+      <aside class="section warning">
+        <strong>Ponto atual:</strong> não existe projeto de testes no repositório. A primeira
+        validação disponível é o build dos dois aplicativos, já concluído em passes anteriores.
+        Os testes HTTP e de interface ainda não foram executados automaticamente.
+      </aside>
+    </section>
+  </main>
+</body>
+</html>

@@ -10,114 +10,51 @@ using System.Security.Claims;
 using WebApp.Models;
 using WebApp.Services;
 using WebApp.ViewModels;
-using Controller = Microsoft.AspNetCore.Mvc.Controller;
-using HttpPostAttribute = Microsoft.AspNetCore.Mvc.HttpPostAttribute;
 
 namespace WebApp.Controllers
 {
     [Authorize]
     public class VendedorAppController : Controller
     {
-        #region SESSÃO DESTINADA A VARIÁVEIS
-
         private readonly Data.AppContext _db;
         private readonly UserManager<Users> _userManager;
         private readonly IJwtTokenService _jwtTokenService;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<VendedorAppController> _logger;
-        private readonly Uri _apiBaseAddress;
+        private readonly IPainelVendedoresService _painelVendedoresService;
 
         public VendedorAppController(
             Data.AppContext db,
             UserManager<Users> userManager,
             IJwtTokenService jwtTokenService,
             IHttpClientFactory httpClientFactory,
-            IWebHostEnvironment environment,
-            ILogger<VendedorAppController> logger)
+            ILogger<VendedorAppController> logger,
+            IPainelVendedoresService painelVendedoresService)
         {
             _db = db;
             _userManager = userManager;
             _jwtTokenService = jwtTokenService;
             _httpClientFactory = httpClientFactory;
             _logger = logger;
-            _apiBaseAddress = environment.IsDevelopment()
-                ? new Uri("http://localhost:5152/")
-                : new Uri("https://localhost:8081/");
+            _painelVendedoresService = painelVendedoresService;
         }
 
-        #endregion SESSÃO DESTINADA A VARIÁVEIS
-
-        #region SESSÃO DESTINADA AOS MÉTODOS DOS CONTROLADORES
-        public async Task<IActionResult> Index(bool incluirInativos = false)
+        public async Task<IActionResult> Index(bool incluirInativos = false, int? ano = null)
         {
-            var painel = await ObterDadosPainelAsync(incluirInativos);
+            var painel = await _painelVendedoresService.ObterAsync(
+                incluirInativos, ano, HttpContext.RequestAborted);
             ViewData["totalvenda"] = string.Format(new CultureInfo("pt-BR", false), "{0:c0}", painel.TotalVendasAtivas);
             ViewData["totalvendaNumerico"] = painel.TotalVendasAtivas;
             ViewData["projecao"] = painel.Projecao;
             ViewData["qtdvendedores"] = painel.QuantidadeVendedoresAtivos;
+            ViewData["qtdvendedoresPlanejada"] = painel.QuantidadeVendedoresPlanejada;
+            ViewData["projecaoIndividualOriginal"] = painel.ProjecaoIndividualOriginal;
+            ViewData["vendasInativosAno"] = painel.VendasInativosAno;
+            ViewData["anoSelecionado"] = painel.AnoSelecionado;
+            ViewData["anosComVendas"] = painel.AnosComVendas;
             ViewData["IncluirInativos"] = incluirInativos;
 
             return View(painel.Vendedores);
-        }
-
-        private async Task<(List<VendedorVM> Vendedores, decimal TotalVendasAtivas, int Projecao, int QuantidadeVendedoresAtivos, long ProjecaoIndividual)> ObterDadosPainelAsync(bool incluirInativos)
-        {
-            int quantidadeVendedoresAtivos = await _db.Vendedores.CountAsync(v => v.DtExclusao == null);
-            var ano = DateTime.Now.Year.ToString();
-            var projecaoTexto = _db.Projecoes.FirstOrDefault(p => p.Ano == ano)?.Valor.ToString();
-            long projecao = Convert.ToInt64(projecaoTexto);
-            var vendedores = await (from v in _db.Vendedores
-                                    join ve in _db.Vendas on v.Id equals ve.VendedorId
-                                    into agrupado
-                                    let total = agrupado.Where(a => a.DtExclusao == null).Sum(ve => ve.Valor)
-                                    let dt = agrupado.Select(ve => ve.DtInclusao).First()
-                                    select new VendedorVM
-                                    {
-                                        Id = v.Id,
-                                        NomeCompleto = v.NomeCompleto,
-                                        Email = v.Email,
-                                        Telefone = v.Telefone,
-                                        Relacionamento = v.Relacionamento,
-                                        DtInclusao = v.DtInclusao,
-                                        DtExclusao = v.DtExclusao,
-                                        DtExclusaoV = dt,
-                                        Situacao = v.Situacao,
-                                        ValorTotal = total
-                                    }).ToListAsync();
-
-            long projecaoIndividual = quantidadeVendedoresAtivos > 0
-                ? projecao / quantidadeVendedoresAtivos
-                : 0;
-            foreach (var vendedor in vendedores)
-            {
-                vendedor.ValorTotalCurrency = string.Format(
-                    new CultureInfo("pt-BR", false),
-                    "{0:c0}",
-                    vendedor.ValorTotal);
-                vendedor.Perc = projecaoIndividual > 0
-                    ? (vendedor.ValorTotal / projecaoIndividual).ToString("0.00%", CultureInfo.GetCultureInfo("pt-BR"))
-                    : "0.00%";
-                if (vendedor.DtExclusao != null)
-                {
-                    vendedor.Situacao = "Inativo";
-                }
-            }
-
-            var vendedoresAtivos = vendedores
-                .Where(v => v.DtExclusao == null)
-                .OrderByDescending(v => v.ValorTotal)
-                .ThenByDescending(v => v.NomeCompleto)
-                .ToList();
-            var vendedoresParaGrid = incluirInativos
-                ? vendedores.OrderByDescending(v => v.ValorTotal).ThenByDescending(v => v.NomeCompleto).ToList()
-                : vendedoresAtivos;
-
-            return (
-                vendedoresParaGrid,
-                vendedoresAtivos.Sum(v => v.ValorTotal),
-                Convert.ToInt32(projecao),
-                quantidadeVendedoresAtivos,
-                projecaoIndividual);
         }
 
         public async Task<IActionResult> Details(long? id)
@@ -128,6 +65,14 @@ namespace WebApp.Controllers
             Vendedor? vendedor = await _db.Vendedores.FindAsync(id);
             if (vendedor == null)
                 return NotFound();
+
+            if (!vendedor.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase)
+                && !vendedor.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase))
+            {
+                vendedor.Situacao = vendedor.DtExclusao.HasValue
+                    ? "Inativo"
+                    : "Ativo";
+            }
 
             var totalVendas = await _db.Vendas
                 .Where(v => v.VendedorId == vendedor.Id && v.DtExclusao == null)
@@ -155,7 +100,6 @@ namespace WebApp.Controllers
             return PartialView(@"~/Views/VendedorApp/Details.cshtml", vendedor);
         }
 
-        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(long id, bool incluirInativos = false)
@@ -170,6 +114,46 @@ namespace WebApp.Controllers
             return await AtualizarStatusAsync(id, ativo: true, incluirInativos: incluirInativos);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateYear(
+            int ano,
+            bool incluirInativos = false)
+        {
+            var painel = await _painelVendedoresService.ObterAsync(
+                incluirInativos, ano, HttpContext.RequestAborted);
+            var cultura = CultureInfo.GetCultureInfo("pt-BR");
+
+            return Json(new
+            {
+                totalVendasAtivas = painel.TotalVendasAtivas,
+                totalVendasAtivasCurrency = painel.TotalVendasAtivas.ToString("C0", cultura),
+                projecao = painel.Projecao,
+                quantidadeVendedoresAtivos = painel.QuantidadeVendedoresAtivos,
+                projecaoIndividual = painel.ProjecaoIndividual,
+                projecaoIndividualCurrency = painel.ProjecaoIndividual.ToString("C", cultura),
+                projecaoIndividualOriginal = painel.ProjecaoIndividualOriginal,
+                quantidadeVendedoresPlanejada = painel.QuantidadeVendedoresPlanejada,
+                vendasInativosAno = painel.VendasInativosAno,
+                anoSelecionado = painel.AnoSelecionado,
+                anosComVendas = painel.AnosComVendas,
+                vendedores = painel.Vendedores.Select(v => new
+                {
+                    id = v.Id,
+                    nomeCompleto = v.NomeCompleto,
+                    email = v.Email,
+                    relacionamento = v.Relacionamento,
+                    valorTotal = v.ValorTotal,
+                    valorTotalCurrency = v.ValorTotalCurrency,
+                    perc = v.Perc,
+                    situacao = v.Situacao,
+                    metaIndividual = v.MetaIndividual,
+                    metaIndividualCurrency = v.MetaIndividualCurrency,
+                    inativo = v.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase)
+                })
+            });
+        }
+
         private async Task<IActionResult> AtualizarStatusAsync(
             long id,
             bool ativo,
@@ -181,8 +165,7 @@ namespace WebApp.Controllers
                 return Unauthorized();
 
             var token = await _jwtTokenService.CreateTokenAsync(user);
-            using var client = _httpClientFactory.CreateClient();
-            client.BaseAddress = _apiBaseAddress;
+            using var client = _httpClientFactory.CreateClient(WebApiClientSettings.ClientName);
             client.Timeout = TimeSpan.FromSeconds(15);
             client.DefaultRequestHeaders.Accept.Add(
                 new MediaTypeWithQualityHeaderValue("application/json"));
@@ -228,7 +211,8 @@ namespace WebApp.Controllers
                 }
             }
 
-            var painel = await ObterDadosPainelAsync(incluirInativos);
+            var painel = await _painelVendedoresService.ObterAsync(
+                incluirInativos, null, HttpContext.RequestAborted);
             var cultura = CultureInfo.GetCultureInfo("pt-BR");
             return Json(new
             {
@@ -238,6 +222,9 @@ namespace WebApp.Controllers
                 quantidadeVendedoresAtivos = painel.QuantidadeVendedoresAtivos,
                 projecaoIndividual = painel.ProjecaoIndividual,
                 projecaoIndividualCurrency = painel.ProjecaoIndividual.ToString("C", cultura),
+                projecaoIndividualOriginal = painel.ProjecaoIndividualOriginal,
+                quantidadeVendedoresPlanejada = painel.QuantidadeVendedoresPlanejada,
+                vendasInativosAno = painel.VendasInativosAno,
                 vendedores = painel.Vendedores.Select(v => new
                 {
                     id = v.Id,
@@ -248,11 +235,12 @@ namespace WebApp.Controllers
                     valorTotalCurrency = v.ValorTotalCurrency,
                     perc = v.Perc,
                     situacao = v.Situacao,
-                    inativo = v.DtExclusao != null
+                    metaIndividual = v.MetaIndividual,
+                    metaIndividualCurrency = v.MetaIndividualCurrency,
+                    inativo = v.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase)
                 })
             });
         }
-    }
 
-    #endregion SESSÃO DESTINADA AOS MÉTODOS DOS CONTROLADORES
+    }
 }

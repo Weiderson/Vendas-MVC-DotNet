@@ -61,6 +61,7 @@ if (jwtKeyBytes.Length < 32)
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddProblemDetails();
 
 builder.Services.AddApiVersioning(options =>
 {
@@ -119,23 +120,12 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy(name: "MyPolicy",
-        policy =>
-        {
-            policy.WithOrigins("http://localhost:8080")
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-        });
-});
-
 var localConnectionString = builder.Configuration.GetConnectionString("LocalDatabase")
     ?? throw new InvalidOperationException("Connection string 'LocalDatabase' was not found.");
 var localConnection = new SqliteConnectionStringBuilder(localConnectionString);
 localConnection.DataSource = Path.Combine(builder.Environment.ContentRootPath, localConnection.DataSource);
 
-// SQLite uses a separate context so the existing SQL Server migrations remain isolated.
+// The SQLite context keeps the API's business database isolated from Identity data.
 builder.Services.AddDbContext<SqliteContext>(options =>
 {
     options.UseSqlite(localConnection.ToString());
@@ -148,16 +138,18 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<Context>();
-    if (context is SqliteContext sqliteContext)
+    if (context is not SqliteContext sqliteContext)
     {
-        SqliteMigrationBootstrapper.Apply(sqliteContext);
-    }
-    else
-    {
-        context.Database.EnsureCreated();
+        throw new InvalidOperationException("The business database must use SQLite.");
     }
 
-    DatabaseSeeder.Seed(context);
+    SqliteMigrationBootstrapper.Apply(sqliteContext);
+    var seedDemoData = app.Environment.IsDevelopment()
+        || app.Configuration.GetValue<bool>("Database:SeedDemoData");
+    if (seedDemoData)
+    {
+        DatabaseSeeder.Seed(context);
+    }
 }
 
 var versionDescriptionProvider = app.Services.GetRequiredService<IApiVersionDescriptionProvider>();
@@ -182,6 +174,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseExceptionHandler();
 
 app.MapControllers();
 

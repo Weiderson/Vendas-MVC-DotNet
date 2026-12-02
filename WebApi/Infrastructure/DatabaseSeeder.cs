@@ -25,17 +25,18 @@ public static class DatabaseSeeder
             {
                 NomeCompleto = "Ana Costa",
                 DocumentoTipo = "CPF",
-                DocumentoNumero = "00000000001",
+                DocumentoNumero = "11266798528",
                 Telefone = "11999990001",
                 Relacionamento = "Cliente",
                 Situacao = "Ativo",
-                Email = "ana.costa@example.com"
+                Email = "ana.costa@example.com",
+                DtInclusao = new DateTime(DateTime.Today.Year, 1, 1)
             },
             new Vendedor
             {
                 NomeCompleto = "Bruno Lima",
                 DocumentoTipo = "CPF",
-                DocumentoNumero = "00000000002",
+                DocumentoNumero = "44304640143",
                 Telefone = "11999990002",
                 Relacionamento = "Cliente",
                 Situacao = "Ativo",
@@ -45,7 +46,7 @@ public static class DatabaseSeeder
             {
                 NomeCompleto = "Carla Mendes",
                 DocumentoTipo = "CPF",
-                DocumentoNumero = "00000000003",
+                DocumentoNumero = "63286277002",
                 Telefone = "11999990003",
                 Relacionamento = "Cliente",
                 Situacao = "Ativo",
@@ -55,7 +56,7 @@ public static class DatabaseSeeder
             {
                 NomeCompleto = "Diego Alves",
                 DocumentoTipo = "CPF",
-                DocumentoNumero = "00000000004",
+                DocumentoNumero = "67151452454",
                 Telefone = "11999990004",
                 Relacionamento = "Cliente",
                 Situacao = "Ativo",
@@ -65,7 +66,7 @@ public static class DatabaseSeeder
             {
                 NomeCompleto = "João Pereira",
                 DocumentoTipo = "CPF",
-                DocumentoNumero = "00000000005",
+                DocumentoNumero = "84405537224",
                 Telefone = "11999990005",
                 Relacionamento = "Cliente",
                 Situacao = "Ativo",
@@ -75,7 +76,7 @@ public static class DatabaseSeeder
             {
                 NomeCompleto = "Mariana Souza",
                 DocumentoTipo = "CPF",
-                DocumentoNumero = "00000000006",
+                DocumentoNumero = "93750083711",
                 Telefone = "11999990006",
                 Relacionamento = "Cliente",
                 Situacao = "Ativo",
@@ -119,7 +120,7 @@ public static class DatabaseSeeder
         {
             Ano = ano.ToString(),
             Valor = 350000,
-            DtInclusao = DateTime.Now
+            DtInclusao = DateTime.UtcNow
         });
 
         SeedMissingDemoPhotos(context);

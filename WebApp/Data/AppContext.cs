@@ -9,10 +9,6 @@ namespace WebApp.Data
     {
         public AppContext(DbContextOptions<AppContext> options) : base(options)
         {
-            if (Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer")
-            {
-                Database.EnsureCreated();
-            }
         }
 
         public virtual DbSet<Vendedor> Vendedores { get; set; }
@@ -32,6 +28,7 @@ namespace WebApp.Data
             modelBuilder.Entity<Foto>().HasIndex(e => e.Id);
 
             modelBuilder.Entity<Projecao>().HasIndex(e => e.Id);
+            modelBuilder.Entity<Projecao>().HasIndex(e => e.Ano).IsUnique();
         }
     }
 }

@@ -7,9 +7,11 @@ namespace WebApi.Application.ViewModel
     {
         public long? Id { get; set; }        
 
-        public string Descricao { get; set; }
+        public required string Descricao { get; set; }
 
-        public string VendedorNome { get; set; }
+        public required string VendedorNome { get; set; }
+
+        public long VendedorId { get; set; }
              
         public Decimal Valor { get; set; }
 

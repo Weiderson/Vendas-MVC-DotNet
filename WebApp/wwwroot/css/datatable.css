@@ -3,6 +3,43 @@
     vertical-align: middle;
 }
 
+table.dataTable.sales-table th.sale-compact,
+table.dataTable.sales-table td.sale-compact {
+    width: 1%;
+    white-space: nowrap;
+}
+
+table.dataTable.sales-table td.sale-wrap,
+table.dataTable.sales-table ul.dtr-details li.sale-wrap {
+    overflow-wrap: anywhere;
+}
+
+table.dataTable.sales-table th.sale-id,
+table.dataTable.sales-table td.sale-id {
+    min-width: 3rem;
+}
+
+table.dataTable.sales-table th.sale-value,
+table.dataTable.sales-table td.sale-value {
+    min-width: 7rem;
+}
+
+table.dataTable.sales-table th.sale-seller,
+table.dataTable.sales-table td.sale-seller {
+    width: 25%;
+}
+
+table.dataTable.vendor-api-table td.vendor-wrap,
+table.dataTable.vendor-api-table ul.dtr-details li.vendor-wrap {
+    overflow-wrap: anywhere;
+}
+
+table.dataTable.vendor-api-table th.vendor-compact,
+table.dataTable.vendor-api-table td.vendor-compact {
+    width: 1%;
+    white-space: nowrap;
+}
+
 div.dt-container div.dt-search {
     display: flex;
     flex-wrap: nowrap;

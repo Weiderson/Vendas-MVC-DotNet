@@ -25,7 +25,13 @@
                             <a class="nav-link text-light text_sh2" asp-area="" asp-controller="VendedorApp" asp-action="Index">PROJEÇÃO</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-light text_sh2" asp-area="" asp-controller="VendaAPI" asp-action="Index">API VENDA</a>
+                            <a class="nav-link text-light text_sh2" asp-area="" asp-controller="VendaApi" asp-action="Index">API VENDA</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-light text_sh2" asp-area="" asp-controller="VendedorApi" asp-action="Index">API VENDEDORES</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-light text_sh2" asp-area="" asp-controller="ProjecaoApi" asp-action="Index">API PROJEÇÃO</a>
                         </li>
                     </ul>
                     <partial name="_LayoutPartial" />
@@ -46,6 +52,7 @@
     <script type="importmap"></script>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/script/alerts.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

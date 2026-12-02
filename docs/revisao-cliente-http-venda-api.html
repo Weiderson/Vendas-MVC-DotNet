@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Comparação antes e depois do uso de IHttpClientFactory na tela API Venda.">
+  <title>Cliente HTTP na tela API Venda</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #f5f7fb;
+      --surface: #fff;
+      --text: #172033;
+      --muted: #536176;
+      --border: #d7deea;
+      --accent: #1456a0;
+      --accent-soft: #e8f1fc;
+      --warning: #8a5310;
+      --warning-soft: #fff3df;
+      --code: #eef2f8;
+      --before: #9a3e32;
+      --after: #217047;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #111722;
+        --surface: #192230;
+        --text: #e7edf6;
+        --muted: #a7b3c5;
+        --border: #344154;
+        --accent: #8bbcff;
+        --accent-soft: #1c3049;
+        --warning: #ffd08a;
+        --warning-soft: #42321c;
+        --code: #202c3c;
+        --before: #ff9a8d;
+        --after: #82d6a5;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: clamp(18px, 4vw, 48px);
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    main { max-width: 940px; margin: 0 auto; }
+    h1 { margin: 8px 0 12px; font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.2; }
+    h2 { margin: 0 0 12px; font-size: 1.35rem; }
+    h3 { margin: 20px 0 8px; font-size: 1.08rem; }
+    p { margin: 8px 0; }
+    li + li { margin-top: 6px; }
+    code, pre { font-family: Consolas, "Courier New", monospace; }
+    code { overflow-wrap: anywhere; }
+    a { color: var(--accent); }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .intro { max-width: 760px; color: var(--muted); font-size: 1.08rem; }
+    .section {
+      margin-top: 20px;
+      padding: clamp(16px, 2.5vw, 24px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .warning {
+      border-left: 4px solid var(--warning);
+      background: var(--warning-soft);
+    }
+
+    .muted { color: var(--muted); }
+    .before-label { color: var(--before); font-weight: 700; }
+    .after-label { color: var(--after); font-weight: 700; }
+
+    pre {
+      overflow-x: auto;
+      margin: 12px 0 0;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--code);
+      font-size: 0.9rem;
+      line-height: 1.55;
+      tab-size: 4;
+    }
+
+    nav { margin-top: 16px; }
+    nav a + a::before { content: " · "; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Revisão de código</p>
+      <h1>Cliente HTTP na tela API Venda</h1>
+      <p class="intro">
+        A tela <code>/VendaAPI</code> consulta as vendas pela WebApi. O cliente HTTP agora
+        é nomeado e compartilhado pela configuração do WebApp, que também define o endereço
+        da API para os controladores de vendas e vendedores.
+      </p>
+      <p class="muted">Arquivo: <code>WebApp/Controllers/VendaApiController.cs</code></p>
+      <nav aria-label="Navegação do documento">
+        <a href="#ambiente">Ambiente</a>
+        <a href="#cliente">Cliente HTTP</a>
+        <a href="#resultado">Resultado e limites</a>
+      </nav>
+    </header>
+
+    <section class="section" id="ambiente">
+      <h2>1. De URL escolhida no controlador para configuração</h2>
+      <p class="before-label">Antes</p>
+      <pre><code>string? local = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+Uri = string.Equals(local, "Development", StringComparison.OrdinalIgnoreCase)
+    ? new Uri("http://localhost:5152/")
+    : new Uri("https://localhost:8081/");</code></pre>
+      <p>
+        Cada controlador escolhia um endereço fixo consultando diretamente o nome do
+        ambiente. Isso duplicava a regra e fazia o WebApp usar
+        <code>https://localhost:8081/</code> fora de Development, mesmo quando a API estivesse
+        hospedada em outro servidor.
+      </p>
+
+      <p class="after-label">Depois</p>
+      <pre><code>{
+  "WebApi": {
+    "BaseUrl": "http://localhost:5152/"
+  }
+}</code></pre>
+      <p>
+        O valor local fica em <code>WebApp/appsettings.Development.json</code>. Em outros
+        ambientes, a URL deve ser fornecida por configuração, normalmente pela variável
+        <code>WebApi__BaseUrl</code>. O controlador recebe a URL já validada:
+      </p>
+      <pre><code>_apiBaseAddress = webApiClientSettings.BaseAddress;</code></pre>
+      <p>
+        O WebApp exige uma URL absoluta HTTP ou HTTPS sem credenciais e exige HTTPS fora de
+        Development. Se a configuração estiver ausente ou inválida, a inicialização falha
+        com uma mensagem explícita em vez de usar um endereço local como fallback.
+      </p>
+    </section>
+
+    <section class="section" id="cliente">
+      <h2>2. Criação do cliente HTTP</h2>
+      <p class="before-label">Antes desta centralização</p>
+      <pre><code>using (var client = _httpClientFactory.CreateClient())
+{
+    client.BaseAddress = Uri;
+}</code></pre>
+      <p>
+        A fábrica já era usada, mas cada controlador criava um cliente sem nome e definia
+        sua própria URL base. Esta etapa centraliza a URL e configura um cliente nomeado.
+      </p>
+
+      <p class="after-label">Depois</p>
+      <pre><code>using (var client = _httpClientFactory.CreateClient(WebApiClientSettings.ClientName))</code></pre>
+      <p>
+        O WebApp registra um cliente chamado <code>WebApi</code> e configura nele o endereço
+        validado:
+      </p>
+      <pre><code>builder.Services.AddHttpClient(WebApiClientSettings.ClientName, client =&gt;
+{
+    client.BaseAddress = webApiClientSettings.BaseAddress;
+});</code></pre>
+      <p>
+        O cliente continua sendo descartado ao final do bloco <code>using</code>; quando
+        criado pela fábrica, o handler subjacente é gerenciado por ela e pode ser reutilizado.
+        Os dois controladores agora obtêm sua URL base dessa mesma configuração.
+      </p>
+    </section>
+
+    <section class="section callout" id="resultado">
+      <h2>3. O que mudou e o que permaneceu igual</h2>
+      <ul>
+        <li>As URLs deixaram de estar duplicadas nos controladores e passaram a vir de <code>WebApi:BaseUrl</code>.</li>
+        <li>Development mantém o endereço local <code>http://localhost:5152/</code>.</li>
+        <li>Nos demais ambientes, a aplicação exige uma URL HTTPS fornecida pela configuração do serviço.</li>
+        <li>O uso de <code>IHttpClientFactory</code> foi adotado em etapa anterior; agora os controladores usam o cliente nomeado configurado centralmente.</li>
+        <li>O timeout padrão e o fluxo de autenticação e consulta também foram preservados.</li>
+      </ul>
+      <aside class="section warning">
+        <strong>Configuração em produção:</strong> defina <code>WebApi__BaseUrl</code> no
+        ambiente do WebApp com o endereço da API. Essa configuração é diferente de
+        <code>WebApp__BaseUrl</code>, que a API usa para encontrar o WebApp.
+      </aside>
+    </section>
+
+    <footer class="section muted">
+      <p>Resumo: a tela usa a fábrica padrão do ASP.NET Core para chamadas HTTP e o ambiente resolvido pelo host, sem alterar os endereços nem a consulta às vendas.</p>
+    </footer>
+  </main>
+</body>
+</html>

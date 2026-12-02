@@ -50,6 +50,10 @@ public sealed class JwtTokenService : IJwtTokenService
     public async Task<IssuedJwtToken> CreateTokenAsync(Users user)
     {
         ArgumentNullException.ThrowIfNull(user);
+        if (!user.EmailConfirmed)
+        {
+            throw new InvalidOperationException("A confirmed email is required to issue a JWT.");
+        }
 
         var email = user.Email
             ?? throw new InvalidOperationException("A verified Identity email is required to issue a JWT.");

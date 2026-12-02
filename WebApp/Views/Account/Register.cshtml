@@ -19,7 +19,9 @@
         <hr class="config1" />
         <div class="panel-body">
             <form asp-action="Register" asp-controller="Account" method="post">
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert"></div>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert">
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
                 <div class="form-group itemLogin">
                     <label asp-for="Name" class="form-label">Nome</label>
                     <input asp-for="Name" autocomplete="name" class="form-control input-sm" />

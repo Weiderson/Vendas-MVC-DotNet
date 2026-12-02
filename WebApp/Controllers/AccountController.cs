@@ -41,7 +41,7 @@ namespace WebApp.Controllers
                     model.Email,
                     model.Password,
                     model.RememberMe,
-                    false);
+                    lockoutOnFailure: true);
 
                 if (result.Succeeded)
                 {
@@ -53,6 +53,14 @@ namespace WebApp.Controllers
                 {
                     ViewData["messagem"] =
                         "Confirme seu e-mail antes de entrar. Se não recebeu o link, solicite um novo.";
+                    return View(model);
+                }
+
+                if (result.IsLockedOut)
+                {
+                    ViewData["messagem"] =
+                        "Sua conta está temporariamente bloqueada após tentativas incorretas. Tente novamente em alguns minutos.";
+                    ModelState.AddModelError(string.Empty, "Sua conta está temporariamente bloqueada.");
                     return View(model);
                 }
 
@@ -149,12 +157,7 @@ namespace WebApp.Controllers
                 return RedirectToAction(nameof(Login));
             }
 
-            string token;
-            try
-            {
-                token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(model.Code));
-            }
-            catch (FormatException)
+            if (!TryDecodeToken(model.Code, out var token))
             {
                 ModelState.AddModelError(string.Empty, "O link é inválido ou expirou. Solicite uma nova confirmação.");
                 return View(model);
@@ -283,12 +286,7 @@ namespace WebApp.Controllers
                 return View(model);
             }
 
-            string token;
-            try
-            {
-                token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(model.Code));
-            }
-            catch (FormatException)
+            if (!TryDecodeToken(model.Code, out var token))
             {
                 ModelState.AddModelError(string.Empty, "O link de redefinição de senha é inválido ou expirou.");
                 return View(model);
@@ -297,13 +295,12 @@ namespace WebApp.Controllers
             var result = await userManager.ResetPasswordAsync(user, token, model.NewPassword);
             if (!result.Succeeded)
             {
-                foreach (var error in result.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, "A nova senha não atende aos requisitos de segurança.");
-                }
-
+                ModelState.AddModelError(string.Empty, "A nova senha não atende aos requisitos de segurança.");
                 return View(model);
             }
+
+            await userManager.SetLockoutEndDateAsync(user, null);
+            await userManager.ResetAccessFailedCountAsync(user);
 
             TempData["StatusMessage"] = "Sua senha foi redefinida. Agora você já pode entrar no sistema.";
             return RedirectToAction(nameof(Login));
@@ -340,6 +337,20 @@ namespace WebApp.Controllers
             catch (InvalidOperationException ex)
             {
                 logger.LogError(ex, "A configuração de e-mail para confirmação é inválida.");
+                return false;
+            }
+        }
+
+        private static bool TryDecodeToken(string encodedToken, out string token)
+        {
+            try
+            {
+                token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(encodedToken));
+                return true;
+            }
+            catch (FormatException)
+            {
+                token = string.Empty;
                 return false;
             }
         }

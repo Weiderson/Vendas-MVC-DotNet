@@ -8,10 +8,6 @@ namespace WebApp.Data
     {
         public UserContext(DbContextOptions options) : base(options)
         {
-            if (Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer")
-            {
-                Database.EnsureCreated();
-            }
         }
     }
 }

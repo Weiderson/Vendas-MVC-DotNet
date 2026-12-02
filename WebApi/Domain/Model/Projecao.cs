@@ -11,12 +11,12 @@ namespace WebApi.Domain.Model
         [Key]
         public long? Id { get; set; }       
 
-        public string Ano { get; set; }
+        public string Ano { get; set; } = null!;
 
         public Int64 Valor { get; set; } = 0;
 
         [SwaggerIgnore]
-        public DateTime? DtInclusao { get; set; } = DateTime.Now;
+        public DateTime? DtInclusao { get; set; } = DateTime.UtcNow;
 
         [SwaggerIgnore]
         public DateTime? DtAlteracao { get; set; }

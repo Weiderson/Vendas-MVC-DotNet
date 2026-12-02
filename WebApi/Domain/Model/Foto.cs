@@ -15,12 +15,12 @@ namespace WebApi.Domain.Model
 
         public string? NomeArquivo { get; set; }
 
-        public string TipoArquivo { get; set; }
+        public string TipoArquivo { get; set; } = null!;
 
-        public byte[] ConteudoArquivo { get; set; }
+        public byte[] ConteudoArquivo { get; set; } = null!;
 
         [SwaggerIgnore]
-        public DateTime DtInclusao { get; set; } = DateTime.Now;
+        public DateTime DtInclusao { get; set; } = DateTime.UtcNow;
 
         [SwaggerIgnore]
         public DateTime? DtExclusao { get; set; }       

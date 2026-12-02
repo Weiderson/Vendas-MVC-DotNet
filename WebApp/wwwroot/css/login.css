@@ -82,7 +82,7 @@ hr.config2 {
     width: 100%;
     height: auto !important;
     margin: 0 0 1rem;
-    padding: 0.75rem 1rem;
+    padding: 0.75rem 2.75rem;
     color: #2d298e;
     background-color: #eef4ff;
     border: 1px solid #d5def6;
@@ -99,6 +99,21 @@ hr.config2 {
 
 .account-card .account-validation-message.validation-summary-valid {
     display: none;
+}
+
+.account-validation-message ul {
+    display: inline;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.account-validation-message li {
+    display: inline;
+}
+
+.account-validation-message li + li::before {
+    content: " ";
 }
 
 .account-card .form-label {

@@ -7,6 +7,7 @@ Aplicação ASP.NET Core MVC e Web API para consultar vendedores, vendas e proje
 - Painel de vendas por vendedor com total anual, projeção, desempenho individual e gráfico em Chart.js.
 - Inativação e reativação de vendedores pela interface, com atualização do DataTable sem recarregar a página.
 - Consulta de vendas pela tela **API VENDA**, que obtém os dados do endpoint REST da API.
+- Cadastro e edição de vendedores pela tela **API VENDEDORES**, com exclusão física e atualização sem recarregar a página.
 - Cadastro, consulta, atualização e exclusão de vendedores, vendas e projeções pelos endpoints da API.
 - Consulta, envio e exclusão de fotos de vendedores na API v3.
 - Cadastro e login de usuários usando ASP.NET Core Identity.
@@ -18,6 +19,7 @@ Aplicação ASP.NET Core MVC e Web API para consultar vendedores, vendas e proje
 | --- | --- | --- |
 | **PROJEÇÃO** (`/VendedorApp`) | Consulta pelo `WebApp.Data.AppContext`; mudanças de estado via API | SQLite `WebApi\WebApi.db`; `PATCH /api/v1/vendedor/{id}/status` |
 | **API VENDA** (`/VendaAPI`) | Requisição HTTP feita pelo WebApp | `GET /api/v1/venda` |
+| **API VENDEDORES** (`/VendedorApi`) | Requisições HTTP feitas pelo WebApp | `GET`, `POST` e `PUT /api/v1/vendedor`; `DELETE /api/v2/vendedor/{id}` |
 | API de vendas, vendedores, projeções e fotos | Entity Framework Core pela API | O mesmo SQLite `WebApi\WebApi.db` |
 | Contas e Identity | Contexto separado do WebApp | SQLite `WebApp\WebAppUsers.db` |
 
@@ -50,7 +52,16 @@ Endereços locais:
 | Página inicial | <http://localhost:5085> |
 | Painel e gráfico (**PROJEÇÃO**) | <http://localhost:5085/VendedorApp> |
 | Lista de vendas via API (**API VENDA**) | <http://localhost:5085/VendaAPI> |
+| Gestão de vendedores via API (**API VENDEDORES**) | <http://localhost:5085/VendedorApi> |
 | Swagger da API | <http://localhost:5152/swagger> |
+
+## Endereço da API usado pelo WebApp
+
+O WebApp lê a URL base da API pela configuração `WebApi:BaseUrl`. Em Development, o valor local `http://localhost:5152/` está definido em `WebApp\appsettings.Development.json`.
+
+Nos demais ambientes, configure `WebApi__BaseUrl` no serviço WebApp com a URL HTTPS pública ou interna da API. Essa configuração é obrigatória: se estiver ausente ou inválida, o WebApp interrompe a inicialização em vez de tentar acessar um endereço `localhost`. A URL deve ser absoluta e não pode conter credenciais.
+
+`WebApi__BaseUrl` define o endereço da API que o WebApp chama. Já `WebApp__BaseUrl`, configurado no serviço WebApi mais adiante neste documento, é o endereço do WebApp usado pela API para encaminhar a autenticação.
 
 ## Banco local e dados de demonstração
 
@@ -81,7 +92,16 @@ As rotas versionadas usam o formato `/api/v{versão}/{recurso}`.
 | v2 | `/api/v2/vendedor` | Listar/consultar vendedores e excluir fisicamente |
 | v3 | `/api/v3/foto` | Listar/consultar fotos, enviar em `/Upload` e excluir foto |
 
+Na tela **API VENDEDORES**, a lista inclui vendedores ativos e inativos. Novos vendedores são criados ativos; a edição mantém a situação atual. A exclusão é definitiva e é bloqueada para vendedores com vendas ou fotos vinculadas. Para inativar ou reativar sem apagar o histórico, utilize a tela **PROJEÇÃO**.
+
+Na ação **Foto** de cada vendedor, é possível consultar, adicionar, trocar ou excluir a imagem. Sem foto, é exibida a imagem padrão; a inclusão e a troca exigem vendedor ativo e arquivo PNG ou JPEG de até 5 MiB. A imagem selecionada é exibida como prévia, mas só é salva após a confirmação. A troca usa `PUT /api/v3/foto/{id}`, com o ID da foto e os campos `VendedorId` e `File` em `multipart/form-data`: a imagem anterior só é substituída após a validação. A consulta `GET /api/v3/foto/{id}` usa o ID do vendedor, enquanto a exclusão `DELETE /api/v3/foto/{id}` usa o ID da foto.
+
+Ao cadastrar ou editar um vendedor com documento do tipo CPF, a API valida os dígitos verificadores e rejeita sequências repetidas. O CPF pode ser informado com 11 dígitos ou no formato `000.000.000-00`. Os CPFs do seed são sintéticos e válidos apenas quanto ao cálculo dos dígitos; não há verificação de existência ou titularidade.
+O formulário também valida o CPF antes de enviar a solicitação, enquanto a API mantém a validação para chamadas diretas.
+
 Na aplicação web, **Inativar** e **Reativar** chamam `PATCH /api/v1/vendedor/{id}/status` com `{"ativo": false}` ou `{"ativo": true}`. A API altera somente `DtExclusao`, preservando a situação comercial e as vendas existentes. O filtro **Exibir inativos** mostra esses registros e oferece a ação **Reativar**; após qualquer mudança, o grid e os indicadores são atualizados sem recarregar a página. Os indicadores continuam considerando apenas vendedores ativos. Consulte o [guia técnico da atualização Ajax do DataTable](docs/atualizacao-datatable-inativacao-vendedor.html). A listagem da API continua incluindo vendas não excluídas associadas a vendedores inativos, preservando o histórico; a exclusão lógica de uma venda é uma operação separada.
+
+A página **PROJEÇÃO** consulta a meta e calcula os indicadores diretamente no banco. O botão da meta abre a página **API PROJEÇÃO**, onde é possível listar, cadastrar e alterar metas anuais usando a API. As duas páginas usam o mesmo banco; para ver uma alteração no painel, atualize-o. O cadastro usa `POST /api/v1/projecao` e a alteração usa `PUT /api/v1/projecao/ano/{ano}` com `{"valor": 350000}`; a alteração exige uma meta ativa existente. A API também oferece `GET /api/v1/projecao/ano/{ano}`, que retorna `existe: false` e `valor: null` quando não há meta ativa. Uma projeção excluída para o mesmo ano não é reativada automaticamente: a API informa conflito. A exclusão de metas não está disponível na página.
 
 Todas as operações de negócio da API exigem um JWT no cabeçalho `Authorization: Bearer`. A exceção é `POST /api/v1/auth/login`, público para autenticação: envie `email` e `password` em JSON. A API encaminha as credenciais ao WebApp, que valida o ASP.NET Core Identity e emite o JWT com validade de 15 minutos. No Swagger, use **Authorize** e informe somente o token, sem o prefixo `Bearer`. O upload aceita somente PNG/JPEG com até 5 MiB por arquivo; as imagens continuam armazenadas como BLOB no SQLite.
 
@@ -115,21 +135,9 @@ Para obter um token para o Swagger, envie `POST http://localhost:5152/api/v1/aut
 
 Copie o campo `access_token` da resposta e cole em **Authorize** no Swagger da API (`http://localhost:5152/swagger`). O endpoint de emissão retorna `401 Unauthorized` para credenciais inválidas.
 
-Para usar o SQL Server externo, configure também `ConnectionStrings:ClientesDatabase` no projeto WebApi e `ConnectionStrings:VendedorConnection` e `ConnectionStrings:DefaultConnection` no WebApp via `dotnet user-secrets set`, usando os valores do seu ambiente. As conexões SQL Server foram removidas dos `appsettings.json` versionados.
-
 Configure o envio de e-mail de confirmação de conta e recuperação de senha no User Secrets do WebApp com `Smtp:Host`, `Smtp:Port`, `Smtp:EnableSsl`, `Smtp:FromAddress` e, quando exigido pelo provedor, `Smtp:UserName` e `Smtp:Password`. Os links usam tokens temporários do ASP.NET Core Identity. Em Development, se SMTP não estiver configurado, os links aparecem apenas nos logs locais; em outros ambientes, SMTP precisa estar configurado.
 
-Se as credenciais SQL anteriores eram reais, faça a rotação: removê-las dos arquivos atuais não apaga valores de commits anteriores.
-
-## SQL Server externo
-
-O modo local usa SQLite. As conexões SQL Server podem ser configuradas localmente com User Secrets:
-
-- API: `ConnectionStrings:ClientesDatabase` no User Secrets de `WebApi`;
-- dados de negócio do WebApp: `ConnectionStrings:VendedorConnection` no User Secrets de `WebApp`;
-- Identity do WebApp: `ConnectionStrings:DefaultConnection` no User Secrets de `WebApp`.
-
-Para voltar ao SQL Server, configure as strings de conexão adequadas e altere os registros de banco em `WebApi\Program.cs` e `WebApp\Program.cs`, ativando `UseSqlServer` e desativando o registro SQLite correspondente. As migrations SQLite do contexto local e os scripts de `SqlScripts\` para SQL Server são separados. Os scripts SQL Server não devem ser executados no SQLite; a troca de provedor não copia os dados automaticamente.
+Se credenciais reais já foram versionadas, faça a rotação: removê-las dos arquivos atuais não apaga valores de commits anteriores.
 
 Não armazene senhas ou outras credenciais em texto aberto no README ou no controle de versão. Prefira User Secrets ou variáveis de ambiente para valores sensíveis.
 
@@ -138,11 +146,10 @@ Não armazene senhas ou outras credenciais em texto aberto no README ou no contr
 - `WebApp\` — aplicação MVC, telas, Identity e acesso direto ao painel.
 - `WebApi\` — API REST, controladores, modelos, SQLite e dados de demonstração.
 - `RazorClassLibrary\` — componentes e recursos Razor compartilhados.
-- `SqlScripts\` — scripts de criação/manutenção para SQL Server.
 
 ## Tecnologias
 
-.NET 9, ASP.NET Core MVC, ASP.NET Core Identity, Entity Framework Core, SQLite para execução local, SQL Server como opção externa, versionamento de API, Swagger, Razor Class Library e Chart.js.
+.NET 9, ASP.NET Core MVC, ASP.NET Core Identity, Entity Framework Core com SQLite, versionamento de API, Swagger, Razor Class Library e Chart.js.
 
 ## Autor
 

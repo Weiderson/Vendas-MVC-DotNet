@@ -5,21 +5,47 @@
 @{  
     ViewData["Title"] = "Projeção de vendas por vendedor";
 
-    int projecao = (int)(ViewData["projecao"] ?? throw new InvalidOperationException("O valor da projeção não foi informado."));
+    int projecao = Convert.ToInt32(
+        ViewData["projecao"]
+        ?? throw new InvalidOperationException("O valor da projeção não foi informado."));
     string totalvenda = ViewData["totalvenda"] as string
         ?? throw new InvalidOperationException("O total de vendas não foi informado.");
-    decimal totalvendaNumerico = (decimal)(ViewData["totalvendaNumerico"] ?? throw new InvalidOperationException("O total numérico de vendas não foi informado."));
-    int qtdvendedores = (int)(ViewData["qtdvendedores"] ?? throw new InvalidOperationException("A quantidade de vendedores não foi informada."));
+    decimal totalvendaNumerico = Convert.ToDecimal(
+        ViewData["totalvendaNumerico"]
+        ?? throw new InvalidOperationException("O total numérico de vendas não foi informado."));
+    int qtdvendedores = Convert.ToInt32(
+        ViewData["qtdvendedores"]
+        ?? throw new InvalidOperationException("A quantidade de vendedores não foi informada."));
+    int qtdvendedoresPlanejada = ViewData["qtdvendedoresPlanejada"] is null
+        ? qtdvendedores
+        : Convert.ToInt32(ViewData["qtdvendedoresPlanejada"]);
+    decimal vendasInativosAno = ViewData["vendasInativosAno"] is null
+        ? 0m
+        : Convert.ToDecimal(ViewData["vendasInativosAno"]);
+    string vendasInativosAnoCurrency = vendasInativosAno.ToString("C0", new CultureInfo("pt-BR", false));
     bool incluirInativos = (bool)(ViewData["IncluirInativos"] ?? false);
 
     var listamelhoresvendedores = Model
-        .Where(v => v.DtExclusao == null)
+        .Where(v => v.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(o => o.ValorTotal)
         .Take(5)
         .ToList();
 
     int projecaoindividual = qtdvendedores > 0 ? projecao / qtdvendedores : 0;
+    int projecaoIndividualOriginal = ViewData["projecaoIndividualOriginal"] is null
+        ? projecaoindividual
+        : Convert.ToInt32(ViewData["projecaoIndividualOriginal"]);
+    int anoAtual = DateTime.UtcNow.Year;
+    int anoSelecionado = Convert.ToInt32(ViewData["anoSelecionado"] ?? anoAtual);
+    IReadOnlyList<int> anosComVendas = ViewData["anosComVendas"] as IReadOnlyList<int>
+        ?? Array.Empty<int>();
     string projecaoindividualCurrency = string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecaoindividual);
+    decimal percentualMeta = projecao > 0 ? totalvendaNumerico / projecao : 0;
+    decimal valorRestante = projecao > totalvendaNumerico ? projecao - totalvendaNumerico : 0;
+    string valorRestanteCurrency = valorRestante.ToString("C0", new CultureInfo("pt-BR", false));
+    double larguraProgresso = percentualMeta >= 1
+        ? 100
+        : Math.Max(0, Math.Round((double)percentualMeta * 100, 1));
 
 }
 
@@ -33,9 +59,21 @@
     <div class="alert alert-light alert-dismissible fade show connection-status projection-status" role="status">
         <span class="connection-status-content">
             <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
-            <span><span class="textdot">PROJEÇÃO</span> está conectada diretamente ao banco de dados.</span>
+            <span><span class="textdot">PROJEÇÃO</span> consulta os dados diretamente no banco.</span>
         </span>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
+    </div>
+
+    <div class="dashboard-year-filter">
+        <label for="anoVendas">Ano das vendas</label>
+        <select id="anoVendas" class="form-select dashboard-year-select">
+            @foreach (var anoVenda in anosComVendas)
+            {
+                <option value="@anoVenda" selected="@(anoVenda == anoSelecionado)">
+                    @anoVenda
+                </option>
+            }
+        </select>
     </div>
 
     <div class="row">        
@@ -43,52 +81,120 @@
         <div class="col-md-4 mb-4">
             <div class="card">
                 
-                <div class="card-header cardchat bg-opacity-10 text-start">
-                    <i class="bi bi-cash-coin cardchat"></i> Total Venda Anual
+                <div class="card-header cardchat bg-opacity-10 text-center">
+                    <i class="bi bi-cash-coin cardchat"></i>
+                    <span id="tituloVendasAno">Vendas realizadas em @anoSelecionado</span>
                 </div>
                 
-                <div class="card-body">   
-
-                    <h3 id="totalVendasAtivas" class="font-venda text-start">@totalvenda</h3>
+                <div class="card-body dashboard-summary">
+                    <div class="dashboard-summary-value">
+                        <h3 id="totalVendasAtivas" class="font-venda mb-0">@totalvenda</h3>
+                        <span id="resumoMetaAnual" class="dashboard-meta-summary">
+                            @percentualMeta.ToString("P1", new CultureInfo("pt-BR", false)) da meta anual
+                        </span>
+                    </div>
                     <hr>
-                    <h5 class="text-start">Melhores Desempenhos:</h5>
+                    <h5 class="text-start">Melhores desempenhos:</h5>
                     <div id="melhoresDesempenhos">
                     @foreach (var item in listamelhoresvendedores
                         .Where(v => v.ValorTotal > 0)
+                        .Take(3)
                         .Select((value, index) => new { index, value }))
                     {
-                        <p>@(item.index + 1)° @item.value.NomeCompleto : <span class="font-venda">@item.value.ValorTotalCurrency</span></p>
+                        decimal percentualIndividual = projecaoindividual > 0
+                            ? item.value.ValorTotal / projecaoindividual
+                            : 0;
+                        <p class="dashboard-ranking-row">
+                            <span class="dashboard-ranking-name">
+                                @(item.index + 1)° @item.value.NomeCompleto
+                            </span>
+                            <span class="dashboard-ranking-value">
+                                <span class="font-venda">@item.value.ValorTotalCurrency</span>
+                                <span class="dashboard-ranking-percent">
+                                    @percentualIndividual.ToString("P0", new CultureInfo("pt-BR", false))
+                                </span>
+                            </span>
+                        </p>
                     }
                     </div>
-                    <hr>
                 </div>
             </div>
         </div>
         <!-- Card 2 -->
         <div class="col-md-4 mb-4">
             <div class="card">
-                <div class="card-header cardchat">
-                    <i class="bi bi-bar-chart-line-fill"></i> Análise de dados
+                <div class="card-header cardchat text-center">
+                    <i class="bi bi-bar-chart-line-fill"></i> Progresso da meta
                 </div>
-                <div class="card-body">
-                    <canvas id="statusChart" width="400" height="300"></canvas>
+                <div class="card-body dashboard-progress">
+                    <div class="dashboard-progress-values">
+                        <span>Realizado</span>
+                        <strong id="percentualMetaAnual">@percentualMeta.ToString("P1", new CultureInfo("pt-BR", false))</strong>
+                    </div>
+                    <div class="dashboard-progress-track"
+                         role="progressbar"
+                         aria-label="Progresso da meta anual"
+                         aria-valuemin="0"
+                         aria-valuemax="100"
+                         aria-valuenow="@larguraProgresso">
+                        <div id="barraMetaAnual"
+                             class="dashboard-progress-fill @(percentualMeta >= 1 ? "dashboard-progress-complete" : "")"
+                             style="width: @larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)%"></div>
+                    </div>
+                    <div class="dashboard-progress-legend">
+                        <span id="vendasRealizadasProgress">@totalvenda</span>
+                        <span>@Html.Raw(string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecao))</span>
+                    </div>
+                    <p id="valorRestanteMeta" class="dashboard-progress-remaining">
+                        @(valorRestante > 0
+                            ? $"Faltam {valorRestanteCurrency} para atingir a meta"
+                            : "Meta anual atingida")
+                    </p>
                 </div>
             </div>
         </div>        
         <!-- Card 3 -->
         <div class="col-md-4 mb-4">
             <div class="card text-end">
-                <div class="card-header cardchat">
-                    <i class="bi bi-megaphone-fill cardchat"></i> Variáveis
+                <div class="card-header cardchat text-center">
+                    <i class="bi bi-megaphone-fill cardchat"></i> Metas e premissas
                 </div>
-                <div class="card-body">
-                    <h5>Projeção</h5>
-                    <p><span class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecao))</span></p>
-                    <h5>Projeção Individual</h5>
-                    <p><span id="projecaoIndividual" class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecaoindividual))</span></p>
+                <div class="card-body dashboard-targets">
+                    <div class="dashboard-target-item">
+                        <span>Meta anual</span>
+                        <a id="metaAnualEdit"
+                                class="dashboard-target-edit"
+                                href="@Url.Action("Index", "ProjecaoApi", new { ano = anoSelecionado })"
+                                title="Gerenciar meta na API PROJEÇÃO"
+                                aria-label="Gerenciar meta anual na API PROJEÇÃO">
+                            <strong id="metaAnual" class="font-projecao">@Html.Raw(string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecao))</strong>
+                            <i class="fa-solid fa-pencil" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                    <div class="dashboard-target-item">
+                        <span>Meta por vendedor ativo</span>
+                        <strong id="projecaoIndividual" class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecaoindividual))</strong>
+                    </div>
+                    <div class="dashboard-target-item">
+                        <span>Meta individual original</span>
+                        <strong id="metaIndividualOriginal" class="font-projecao">@Html.Raw(string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecaoIndividualOriginal))</strong>
+                    </div>
                     <hr>
-                    <p class="var2">¹ Projeção: Previsão para vendas totais.</p>
-                    <p class="var2">² Projeção Individual: Previsão para vendas por vendedor.</p>
+                    <p class="dashboard-target-detail">
+                        <strong id="quantidadeVendedoresAtivos">@qtdvendedores</strong>
+                        vendedores ativos usados no cálculo
+                    </p>
+                    <p class="dashboard-target-detail">
+                        <strong id="quantidadeVendedoresPlanejada">@qtdvendedoresPlanejada</strong>
+                        vendedores planejados no início do ano
+                    </p>
+                    <p class="var2">
+                        Vendas no ano de vendedores inativos: <strong id="vendasInativosAno">@vendasInativosAnoCurrency</strong>
+                    </p>
+                    <p class="var2">
+                        A meta vigente é o saldo da meta anual, descontadas as vendas dos inativos,
+                        dividido pelos vendedores ativos.
+                    </p>
                 </div>
             </div>
         </div>   
@@ -106,7 +212,7 @@
                 <label class="form-check-label" for="incluirInativos">Exibir inativos</label>
             </div>
         </form>
-        <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-center">
+        <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-start">
             <caption class="visually-hidden">Progresso de vendas e ações disponíveis para cada vendedor</caption>
             <thead>
                 <tr>
@@ -122,7 +228,7 @@
                     </th>
                     <th scope="col">Progresso</th>
                     <th scope="col">Total vendido</th>
-                    <th scope="col" class="centerTd">
+                    <th scope="col">
                         @Html.DisplayNameFor(model => model.Situacao)
                     </th>
                     <th scope="col">Detalhes</th>
@@ -148,8 +254,8 @@
                         </td>
                         <td>
                             <div class="progress-with-label">
-                                <progress value="@(projecaoindividual > 0 ? item.ValorTotal.ToString(CultureInfo.InvariantCulture) : "0")"
-                                      max="@Math.Max(projecaoindividual, 1)"
+                                <progress value="@(item.MetaIndividual > 0 ? item.ValorTotal.ToString(CultureInfo.InvariantCulture) : "0")"
+                                      max="@Math.Max(item.MetaIndividual, 1)"
                                       aria-label="Progresso de vendas para @item.NomeCompleto"
                                       aria-valuetext="@item.Perc"
                                       title="@item.Perc"></progress>
@@ -158,10 +264,19 @@
                         </td>
                         <td data-order="@item.ValorTotal.ToString(CultureInfo.InvariantCulture)"
                             aria-label="Vendido @item.ValorTotalCurrency de projeção individual @projecaoindividualCurrency">
-                            @item.ValorTotalCurrency / @projecaoindividualCurrency
+                            @item.ValorTotalCurrency / @item.MetaIndividualCurrency
                         </td>
-                        <td class="centerTd">
-                            @Html.DisplayFor(modelItem => item.Situacao)
+                        <td>
+                            @if (item.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <i class="fa-solid fa-circle-check situation-active" aria-hidden="true"></i>
+                                <span class="visually-hidden">Ativo</span>
+                            }
+                            else
+                            {
+                                <i class="fa-solid fa-circle-xmark situation-inactive" aria-hidden="true"></i>
+                                <span class="visually-hidden">Inativo</span>
+                            }
                         </td>
                         <td>
                             <button type="button" class="btn btn-light btn-sm custom-button det_4"
@@ -171,7 +286,7 @@
                             </button>
                         </td>
                         <td>
-                            @if (item.DtExclusao == null)
+                            @if (item.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
                             {
                                 <button type="button" class="btn btn-light btn-sm custom-button exc_5"
                                         data-table-action="delete" data-vendedor-id="@item.Id"
@@ -195,7 +310,7 @@
     </div>
 </div>
 
-<div class="modal fade vendedor-modal" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
+<div class="modal fade listagem-modal" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg vendedor-details-dialog">
         <div class="modal-content">
             <div class="modal-header">
@@ -206,14 +321,14 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body" id="DivConteudo" aria-live="polite"></div>
-            <div class="modal-footer vendedor-modal-footer">
+            <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             </div>
         </div>
     </div>
 </div>
 
-<div class="modal fade vendedor-modal" tabindex="-1" id="ModalConfirmarStatus" aria-labelledby="ConfirmarStatus" aria-hidden="true">
+<div class="modal fade listagem-modal" tabindex="-1" id="ModalConfirmarStatus" aria-labelledby="ConfirmarStatus" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered vendedor-confirm-dialog">
         <div class="modal-content">
             <div class="modal-header">
@@ -233,9 +348,12 @@
                     </span>
                     <p id="status-action-message">O vendedor será inativado. As vendas já registradas serão mantidas no histórico.</p>
                 </div>
-                <div id="deleteError" class="alert alert-danger d-none mb-0" role="alert"></div>
+                <div id="deleteError" class="alert alert-danger d-none mb-0" role="alert">
+                    <span class="alert-message"></span>
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
             </div>
-            <div class="modal-footer vendedor-modal-footer">
+            <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-warning" id="confirm-status-ok">Inativar</button>
             </div>
@@ -246,12 +364,27 @@
 
 @section Scripts {
     <script src="~/script/datatable/datatables.min.js" asp-append-version="true"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
     <script>
         $(function () {
             $('#incluirInativos').on('change', function () {
                 this.form.submit();
             });
+
+            function renderSituationIcon(value) {
+                const situation = String(value || '').trim();
+                const normalizedSituation = situation
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLocaleLowerCase('pt-BR');
+
+                if (normalizedSituation === 'ativo') {
+                    return '<i class="fa-solid fa-circle-check situation-active" aria-hidden="true"></i><span class="visually-hidden">Ativo</span>';
+                }
+                if (normalizedSituation === 'inativo') {
+                    return '<i class="fa-solid fa-circle-xmark situation-inactive" aria-hidden="true"></i><span class="visually-hidden">Inativo</span>';
+                }
+                return '<i class="fa-solid fa-circle-check situation-active" aria-hidden="true"></i><span class="visually-hidden">Ativo</span>';
+            }
 
             const table = $('#minhaTabela').DataTable({
                 responsive: true,
@@ -274,28 +407,16 @@
                 },
                 columnDefs: [
                     { targets: [4, 6, 7, 8], orderable: false },
-                    { targets: [0, 1], className: 'dt-left' },
-                    { targets: [2, 3, 4, 5, 6, 7, 8], className: 'dt-center' },
+                    { targets: [0, 1, 2, 3, 4, 5], className: 'dt-left' },
+                    { targets: [6, 7, 8], className: 'dt-center' },
                     {
                         targets: 6,
                         render: function (value, type) {
-                            const situation = String(value || '').trim();
+                            const situation = $('<div>').html(value || '').text().trim();
                             if (type !== 'display') {
                                 return situation;
                             }
-
-                            const normalizedSituation = situation.toLocaleLowerCase('pt-BR');
-                            if (normalizedSituation === 'regular' || normalizedSituation === 'ativo') {
-                                const label = normalizedSituation === 'ativo' ? 'Ativo' : 'Regular';
-                                return `<i class="fa-solid fa-circle-check circ_1" aria-hidden="true"></i><span class="visually-hidden">${label}</span>`;
-                            }
-                            if (normalizedSituation === 'inativo') {
-                                return '<i class="fa-solid fa-circle-xmark circ_2" aria-hidden="true"></i><span class="visually-hidden">Inativo</span>';
-                            }
-                            if (normalizedSituation === 'irregular') {
-                                return '<span class="situation-irregular" role="img" aria-label="Irregular"><i class="fa-solid fa-circle" aria-hidden="true"></i><span class="situation-irregular-mark" aria-hidden="true">-</span></span>';
-                            }
-                            return '<i class="fa-solid fa-circle-exclamation circ_3" aria-hidden="true"></i><span class="visually-hidden">Situação não reconhecida</span>';
+                            return renderSituationIcon(situation);
                         }
                     }
                 ],
@@ -320,6 +441,46 @@
             const antiForgeryToken = document.querySelector(
                 '#vendedorActionAntiForgeryToken input[name="__RequestVerificationToken"]').value;
 
+            $('#anoVendas').on('change', function () {
+                const selectedYear = Number($(this).val());
+                const yearSelect = $(this);
+                yearSelect.prop('disabled', true);
+
+                $.ajax({
+                    url: '@Url.Action("UpdateYear", "VendedorApp")',
+                    method: 'POST',
+                    data: {
+                        ano: selectedYear,
+                        incluirInativos: @incluirInativos.ToString().ToLowerInvariant(),
+                        __RequestVerificationToken: antiForgeryToken
+                    }
+                }).done(function (painel) {
+                    if (!painel || !Array.isArray(painel.vendedores)) {
+                        return;
+                    }
+
+                    table.clear();
+                    table.rows.add(painel.vendedores.map(function (vendedor) {
+                        return createVendedorRow(vendedor, painel);
+                    }));
+                    table.draw(false);
+                    updateDashboard(painel);
+
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('ano', String(painel.anoSelecionado));
+                    window.history.replaceState({}, '', url);
+                    const projectionUrl = new URL($('#metaAnualEdit').attr('href'), window.location.origin);
+                    projectionUrl.searchParams.set('ano', String(painel.anoSelecionado));
+                    $('#metaAnualEdit').attr('href', projectionUrl.toString());
+                }).fail(function () {
+                    window.location.assign('@Url.Action("Index", "VendedorApp")' +
+                        '?ano=' + encodeURIComponent(selectedYear) +
+                        '&incluirInativos=' + (@incluirInativos.ToString().ToLowerInvariant() ? 'true' : 'false'));
+                }).always(function () {
+                    yearSelect.prop('disabled', false);
+                });
+            });
+
             table.on('click', 'button[data-table-action="details"]', function () {
                 const vendedorId = $(this).data('vendedor-id');
                 const detailsUrl = '@Url.Action("Details", "VendedorApp")' + '?id=' + encodeURIComponent(vendedorId);
@@ -328,7 +489,7 @@
                 detailsModal.show();
                 $('#DivConteudo').load(detailsUrl, function (response, status) {
                     if (status === 'error') {
-                        $('#DivConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes do vendedor. Tente novamente.</div>');
+                        $('#DivConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes do vendedor. Tente novamente.<button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button></div>');
                     }
                 });
             });
@@ -336,14 +497,14 @@
             table.on('click', 'button[data-table-action="delete"], button[data-table-action="reactivate"]', function () {
                 selectedVendedorId = $(this).data('vendedor-id');
                 selectedVendedorAtivo = $(this).data('table-action') === 'reactivate';
-                $('#deleteError').addClass('d-none').text('');
+                $('#deleteError').addClass('d-none').find('.alert-message').text('');
                 configureStatusConfirmation(selectedVendedorAtivo);
                 statusModal.show();
             });
 
             $('#confirm-status-ok').on('click', function () {
                 if (!selectedVendedorId) {
-                    $('#deleteError').removeClass('d-none').text('Não foi possível identificar o vendedor selecionado.');
+                    $('#deleteError').removeClass('d-none').find('.alert-message').text('Não foi possível identificar o vendedor selecionado.');
                     return;
                 }
 
@@ -366,7 +527,7 @@
                 })
                     .done(function (result) {
                         if (!result || !Array.isArray(result.vendedores)) {
-                            $('#deleteError').removeClass('d-none').text('A resposta do servidor não pôde ser processada. Atualize a página e tente novamente.');
+                            $('#deleteError').removeClass('d-none').find('.alert-message').text('A resposta do servidor não pôde ser processada. Atualize a página e tente novamente.');
                             return;
                         }
 
@@ -390,70 +551,14 @@
                             return;
                         }
 
-                        $('#deleteError').removeClass('d-none').text(actionError);
+                        const message = xhr.responseJSON && xhr.responseJSON.message
+                            ? xhr.responseJSON.message
+                            : actionError;
+                        $('#deleteError').removeClass('d-none').find('.alert-message').text(message);
                     })
                     .always(function () {
                         confirmButton.prop('disabled', false);
                     });
-            });
-
-            const projectionTotal = @Html.Raw(JsonSerializer.Serialize(projecao));
-            const annualSales = @Html.Raw(JsonSerializer.Serialize(totalvendaNumerico));
-            const salesDifference = annualSales - projectionTotal;
-            let salesChart;
-            salesChart = new Chart(document.getElementById('statusChart'), {
-                type: 'bar',
-                data: {
-                    labels: ['Vendas'],
-                    datasets: [
-                        {
-                            label: 'Vendas',
-                            data: [annualSales],
-                            backgroundColor: 'rgba(75, 119, 192, 0.2)',
-                            borderColor: 'rgb(75, 119, 192)',
-                            borderWidth: 1
-                        },
-                        {
-                            label: 'Projeção',
-                            data: [projectionTotal],
-                            backgroundColor: 'rgba(153, 102, 255, 0.2)',
-                            borderColor: 'rgb(153, 102, 255)',
-                            borderWidth: 1
-                        },
-                        {
-                            label: getDifferenceLabel(salesDifference),
-                            data: [Math.abs(salesDifference)],
-                            backgroundColor: getDifferenceColor(salesDifference).background,
-                            borderColor: getDifferenceColor(salesDifference).border,
-                            borderWidth: 1
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    indexAxis: 'y',
-                    scales: {
-                        x: {
-                            beginAtZero: true,
-                            ticks: { color: '#333' }
-                        },
-                        y: {
-                            ticks: { color: '#333' }
-                        }
-                    },
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                            align: 'start',
-                            labels: { color: '#333' }
-                        }
-                    },
-                    animation: {
-                        duration: 1500,
-                        easing: 'easeInOutQuad'
-                    }
-                }
             });
 
             function createVendedorRow(vendedor, painel) {
@@ -476,7 +581,7 @@
                 const progressWrapper = document.createElement('div');
                 progressWrapper.className = 'progress-with-label';
                 const progress = document.createElement('progress');
-                const individualProjection = Number(painel.projecaoIndividual);
+                const individualProjection = Number(vendedor.metaIndividual);
                 progress.value = individualProjection > 0 ? Number(vendedor.valorTotal) : 0;
                 progress.max = Math.max(individualProjection, 1);
                 progress.setAttribute('aria-label', `Progresso de vendas para ${vendedor.nomeCompleto}`);
@@ -492,14 +597,15 @@
                 row.appendChild(progressCell);
 
                 const totalCell = addTextCell(
-                    `${vendedor.valorTotalCurrency} / ${painel.projecaoIndividualCurrency}`);
+                    `${vendedor.valorTotalCurrency} / ${vendedor.metaIndividualCurrency}`);
                 totalCell.dataset.order = String(vendedor.valorTotal);
                 totalCell.setAttribute(
                     'aria-label',
                     `Vendido ${vendedor.valorTotalCurrency} de projeção individual ${painel.projecaoIndividualCurrency}`);
 
-                const situationCell = addTextCell(vendedor.situacao);
-                situationCell.className = 'centerTd';
+                const situationCell = document.createElement('td');
+                situationCell.innerHTML = renderSituationIcon(vendedor.situacao);
+                row.appendChild(situationCell);
 
                 const detailsCell = document.createElement('td');
                 const detailsButton = document.createElement('button');
@@ -567,25 +673,57 @@
                     .toggleClass('btn-warning', !reativar);
             }
 
-            function getDifferenceColor(value) {
-                return value >= 0
-                    ? { background: 'rgba(75, 192, 120, 0.2)', border: 'rgb(75, 192, 120)' }
-                    : { background: 'rgba(255, 99, 132, 0.2)', border: 'rgb(255, 99, 132)' };
-            }
-
-            function getDifferenceLabel(value) {
-                if (value === 0) {
-                    return 'Diferença (vendas iguais à projeção)';
-                }
-
-                return value < 0
-                    ? 'Diferença (vendas abaixo da projeção)'
-                    : 'Diferença (vendas acima da projeção)';
-            }
-
             function updateDashboard(painel) {
+                document.getElementById('tituloVendasAno').textContent =
+                    `Vendas realizadas em ${painel.anoSelecionado}`;
                 document.getElementById('totalVendasAtivas').textContent = painel.totalVendasAtivasCurrency;
                 document.getElementById('projecaoIndividual').textContent = painel.projecaoIndividualCurrency;
+                document.getElementById('quantidadeVendedoresAtivos').textContent =
+                    painel.quantidadeVendedoresAtivos;
+                document.getElementById('quantidadeVendedoresPlanejada').textContent =
+                    painel.quantidadeVendedoresPlanejada;
+                document.getElementById('metaIndividualOriginal').textContent =
+                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+                        .format(Number(painel.projecaoIndividualOriginal));
+                document.getElementById('vendasInativosAno').textContent =
+                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+                        .format(Number(painel.vendasInativosAno));
+                document.getElementById('metaAnual').textContent =
+                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+                        .format(Number(painel.projecao));
+
+                const annualSales = Number(painel.totalVendasAtivas);
+                const projection = Number(painel.projecao);
+                const percentage = projection > 0 ? annualSales / projection : 0;
+                const remaining = projection > annualSales ? projection - annualSales : 0;
+                const percentageText = new Intl.NumberFormat('pt-BR', {
+                    style: 'percent',
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1
+                }).format(percentage);
+                const remainingText = new Intl.NumberFormat('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                    maximumFractionDigits: 0
+                }).format(remaining);
+                const progressWidth = Math.min(Math.max(percentage * 100, 0), 100);
+
+                document.getElementById('resumoMetaAnual').textContent =
+                    `${percentageText} da meta anual`;
+                document.getElementById('percentualMetaAnual').textContent = percentageText;
+                document.getElementById('barraMetaAnual').style.width =
+                    `${progressWidth.toFixed(1)}%`;
+                document.getElementById('barraMetaAnual').classList.toggle(
+                    'dashboard-progress-complete',
+                    percentage >= 1);
+                document.querySelector('.dashboard-progress-track')
+                    .setAttribute('aria-valuenow', progressWidth.toFixed(1));
+                document.getElementById('vendasRealizadasProgress').textContent =
+                    painel.totalVendasAtivasCurrency;
+                document.getElementById('valorRestanteMeta').textContent =
+                    remaining > 0
+                        ? `Faltam ${remainingText} para atingir a meta`
+                        : 'Meta anual atingida';
 
                 const bestSellers = document.getElementById('melhoresDesempenhos');
                 while (bestSellers.firstChild) {
@@ -595,27 +733,27 @@
                 painel.vendedores
                     .filter(vendedor => !vendedor.inativo && Number(vendedor.valorTotal) > 0)
                     .sort((left, right) => Number(right.valorTotal) - Number(left.valorTotal))
-                    .slice(0, 4)
+                    .slice(0, 3)
                     .forEach((vendedor, index) => {
                         const line = document.createElement('p');
-                        line.appendChild(document.createTextNode(
-                            `${index + 1}° ${vendedor.nomeCompleto} : `));
+                        line.className = 'dashboard-ranking-row';
+                        const name = document.createElement('span');
+                        name.className = 'dashboard-ranking-name';
+                        name.textContent = `${index + 1}° ${vendedor.nomeCompleto}`;
+                        line.appendChild(name);
+                        const value = document.createElement('span');
+                        value.className = 'dashboard-ranking-value';
                         const amount = document.createElement('span');
                         amount.className = 'font-venda';
                         amount.textContent = vendedor.valorTotalCurrency;
-                        line.appendChild(amount);
+                        value.appendChild(amount);
+                        const individualPercentage = document.createElement('span');
+                        individualPercentage.className = 'dashboard-ranking-percent';
+                        individualPercentage.textContent = vendedor.perc;
+                        value.appendChild(individualPercentage);
+                        line.appendChild(value);
                         bestSellers.appendChild(line);
                     });
-
-                const annualSales = Number(painel.totalVendasAtivas);
-                const salesDifference = annualSales - Number(painel.projecao);
-                const differenceColor = getDifferenceColor(salesDifference);
-                salesChart.data.datasets[0].data = [annualSales];
-                salesChart.data.datasets[2].data = [Math.abs(salesDifference)];
-                salesChart.data.datasets[2].label = getDifferenceLabel(salesDifference);
-                salesChart.data.datasets[2].backgroundColor = differenceColor.background;
-                salesChart.data.datasets[2].borderColor = differenceColor.border;
-                salesChart.update();
             }
         });
     </script>

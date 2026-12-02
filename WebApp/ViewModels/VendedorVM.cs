@@ -36,6 +36,10 @@ namespace WebApp.ViewModels
 
         public string Perc { get; set; } = string.Empty;
 
+        public decimal MetaIndividual { get; set; }
+
+        public string MetaIndividualCurrency { get; set; } = string.Empty;
+
         public DateTime? DtExclusaoV { get; set; }
 
     }

@@ -1,0 +1,1262 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Auditoria de Clean Code do WebApp e da WebApi com exemplos positivos e negativos.">
+  <title>Auditoria Clean Code — WebApp e WebApi</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #f5f7fb;
+      --surface: #ffffff;
+      --text: #172033;
+      --muted: #536176;
+      --border: #d7deea;
+      --accent: #1456a0;
+      --accent-soft: #e8f1fc;
+      --success: #217047;
+      --success-soft: #e8f5ec;
+      --warning: #8a5310;
+      --warning-soft: #fff3df;
+      --danger: #9a3e32;
+      --danger-soft: #fbeae7;
+      --code: #eef2f8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #111722;
+        --surface: #192230;
+        --text: #e7edf6;
+        --muted: #a7b3c5;
+        --border: #344154;
+        --accent: #8bbcff;
+        --accent-soft: #1c3049;
+        --success: #82d6a5;
+        --success-soft: #173426;
+        --warning: #ffd08a;
+        --warning-soft: #42321c;
+        --danger: #ff9a8d;
+        --danger-soft: #442925;
+        --code: #202c3c;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: clamp(18px, 4vw, 48px);
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    main { max-width: 1120px; margin: 0 auto; }
+    h1 { margin: 8px 0 12px; font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.2; }
+    h2 { margin: 0 0 12px; font-size: 1.45rem; }
+    h3 { margin: 20px 0 8px; font-size: 1.1rem; }
+    p { margin: 8px 0; }
+    li + li { margin-top: 6px; }
+    code { font-family: Consolas, "Courier New", monospace; }
+    pre {
+      overflow-x: auto;
+      margin: 10px 0 14px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--code);
+      font-size: 0.86rem;
+      line-height: 1.55;
+      tab-size: 4;
+    }
+    code.inline { overflow-wrap: anywhere; }
+    a { color: var(--accent); }
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+    .intro { max-width: 880px; color: var(--muted); font-size: 1.08rem; }
+    .section {
+      margin-top: 20px;
+      padding: clamp(16px, 2.5vw, 24px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); }
+    .success-box { border-left: 4px solid var(--success); background: var(--success-soft); }
+    .warning-box { border-left: 4px solid var(--warning); background: var(--warning-soft); }
+    .danger-box { border-left: 4px solid var(--danger); background: var(--danger-soft); }
+    .muted { color: var(--muted); }
+    .success-label { color: var(--success); font-weight: 700; }
+    .danger-label { color: var(--danger); font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 10px 12px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    nav { margin-top: 16px; }
+    nav a + a::before { content: " · "; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .node {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--page);
+    }
+    .node strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+    .card {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--page);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Auditoria técnica somente leitura</p>
+      <h1>Clean Code no WebApp e na WebApi</h1>
+      <p class="intro">
+        O projeto está parcialmente alinhado aos princípios de código limpo. Os principais
+        acertos são infraestrutura moderna e validações explícitas; os riscos maiores estão
+        concentrados em responsabilidades excessivas, tratamento genérico e contratos inconsistentes.
+      </p>
+      <nav aria-label="Navegação do documento">
+        <a href="#resumo">Resumo</a>
+        <a href="#positivos">Pontos positivos</a>
+        <a href="#negativos">Pontos negativos</a>
+        <a href="#exemplos">Exemplos</a>
+        <a href="#detalhes-404">404</a>
+        <a href="#detalhes-forwarded">Proxy HTTPS</a>
+        <a href="#plano">Plano de correção</a>
+      </nav>
+    </header>
+
+    <section class="section" id="resumo">
+      <h2>1. Resultado resumido</h2>
+      <div class="grid">
+        <div class="card">
+          <strong>Estado geral</strong>
+          <p>Parcialmente conforme com Clean Code.</p>
+        </div>
+        <div class="card">
+          <strong>Maior risco</strong>
+          <p>Controllers fazem persistência, integração HTTP e regras de negócio.</p>
+        </div>
+        <div class="card">
+          <strong>Prioridade</strong>
+          <p>Extrair serviços, padronizar erros e estabilizar contratos REST.</p>
+        </div>
+        <div class="card">
+          <strong>Alterações realizadas</strong>
+          <p>Nenhuma. Esta é uma revisão diagnóstica.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              <th>Avaliação</th>
+              <th>Observação</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Responsabilidades</td>
+              <td class="danger-label">Crítica</td>
+              <td>Controllers e <code>Program.cs</code> acumulam várias responsabilidades.</td>
+            </tr>
+            <tr>
+              <td>Tratamento de erros</td>
+              <td class="danger-label">Crítica</td>
+              <td>Catches genéricos escondem o tipo real da falha.</td>
+            </tr>
+            <tr>
+              <td>Segurança</td>
+              <td class="success-label">Boa base</td>
+              <td>JWT, Identity, lockout, confirmação e HTTPS estão presentes.</td>
+            </tr>
+            <tr>
+              <td>Testabilidade</td>
+              <td class="danger-label">Baixa</td>
+              <td>Não há projeto de testes; dependências importantes estão acopladas aos controllers.</td>
+            </tr>
+            <tr>
+              <td>Consistência HTTP</td>
+              <td class="danger-label">Precisa melhorar</td>
+              <td>Existem diferenças em <code>400</code>, <code>404</code>, textos e tipos de resposta.</td>
+            </tr>
+            <tr>
+              <td>Configuração</td>
+              <td class="success-label">Boa evolução</td>
+              <td>URLs externas são validadas e configuradas por ambiente.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="positivos">
+      <h2>2. Pontos positivos</h2>
+      <aside class="section success-box">
+        <strong>1. Uso de Injeção de Dependências</strong>
+        <p>
+          Os serviços são recebidos pelos constructors em vez de serem criados diretamente.
+          Isso facilita substituição e testes.
+        </p>
+      </aside>
+      <aside class="section success-box">
+        <strong>2. Uso de <code>IHttpClientFactory</code></strong>
+        <p>
+          O código evita instâncias livres de <code>HttpClient</code>, reduzindo risco de
+          vazamento de sockets e melhorando a reutilização de handlers.
+        </p>
+      </aside>
+      <aside class="section success-box">
+        <strong>3. Configuração externa da URL da API</strong>
+        <p>
+          <code>WebApi:BaseUrl</code> é validada e normalizada. Em ambientes não
+          Development, HTTP é rejeitado e URLs com credenciais embutidas não são aceitas.
+        </p>
+      </aside>
+      <aside class="section success-box">
+        <strong>4. Segurança de identidade</strong>
+        <p>
+          A aplicação exige e-mail confirmado, usa lockout temporário e valida uma chave JWT
+          de pelo menos 256 bits.
+        </p>
+      </aside>
+      <aside class="section success-box">
+        <strong>5. Validação de upload de foto</strong>
+        <p>
+          O limite de tamanho, o <code>ContentType</code> e a assinatura binária dos arquivos
+          são examinados antes da persistência.
+        </p>
+      </aside>
+      <aside class="section success-box">
+        <strong>6. Cancelamento em operações críticas</strong>
+        <p>
+          Algumas operações aceitam <code>CancellationToken</code> e propagam o cancelamento
+          para o Entity Framework e ao cliente HTTP.
+        </p>
+      </aside>
+    </section>
+
+    <section class="section" id="negativos">
+      <h2>3. Pontos negativos e prioridade</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Prioridade</th>
+              <th>Problema</th>
+              <th>Impacto</th>
+              <th>Correção</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Alta</td>
+              <td>Controllers concentram persistência e regras.</td>
+              <td>Dificulta reuso e testes.</td>
+              <td>Criar serviços de aplicação e repositórios quando necessário.</td>
+            </tr>
+            <tr>
+              <td>Alta</td>
+              <td><code>catch (Exception)</code> genérico.</td>
+              <td>Captura erros de programação sem distinguir a causa.</td>
+              <td>Capturar exceções específicas e usar middleware global.</td>
+            </tr>
+            <tr>
+              <td>Alta</td>
+              <td>CRUD repetido em controllers diferentes.</td>
+              <td>Duplicação e comportamento divergente.</td>
+              <td>Padronizar a aplicação dos serviços e respostas HTTP.</td>
+            </tr>
+            <tr>
+              <td>Alta</td>
+              <td>Seeder executa em qualquer ambiente.</td>
+              <td>Dados demonstrativos podem aparecer em produção.</td>
+              <td>Limitar ao Development ou exigir uma configuração explícita.</td>
+            </tr>
+            <tr>
+              <td>Média</td>
+              <td>Tuplas com muitos resultados.</td>
+              <td>Campos ficam posicionais e frágeis.</td>
+              <td>Usar registros ou DTOs de resultado com nomes claros.</td>
+            </tr>
+            <tr>
+              <td>Média</td>
+              <td><code>Program.cs</code> faz validação e bootstrap extensos.</td>
+              <td>Inicialização difícil de testar e visualizar.</td>
+              <td>Extrair classes de configuração e migration/bootstrap.</td>
+            </tr>
+            <tr>
+              <td>Média</td>
+              <td><code>400</code> usado para recurso inexistente.</td>
+              <td>Semântica REST inadequada.</td>
+              <td>Usar <code>404</code>, <code>400</code> para input e <code>422</code> quando adequado.</td>
+            </tr>
+            <tr>
+              <td>Média</td>
+              <td>Nomes inconsistentes.</td>
+              <td>Reduz legibilidade e previsibilidade.</td>
+              <td>Padronizar PascalCase, campos privados e nomes de infraestrutura.</td>
+            </tr>
+            <tr>
+              <td>Média</td>
+              <td>Data/hora usa <code>DateTime.Now</code>.</td>
+              <td>Representação local pode depender da máquina.</td>
+              <td>Usar UTC ou abstrair o relógio com <code>TimeProvider</code>.</td>
+            </tr>
+            <tr>
+              <td>Baixa</td>
+              <td>Regiões e comentários estruturais.</td>
+              <td>Aumentam ruído visual.</td>
+              <td>Remover regiões e registrar somente decisões relevantes.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="exemplos">
+      <h2>4. Exemplos de código positivos e negativos</h2>
+      <aside class="section callout">
+        <strong>Exemplos desta execução:</strong> os comparativos abaixo usam decisões reais
+        aplicadas ao projeto e não representam apenas melhorias planejadas.
+      </aside>
+
+      <h3>1. Problema no seeder — antes</h3>
+      <pre><code>var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService&lt;Context&gt;();
+    SqliteMigrationBootstrapper.Apply(context);
+    DatabaseSeeder.Seed(context);
+}</code></pre>
+      <p>
+        Antes, dados demonstrativos eram preparados em toda inicialização que chegasse ao
+        bloco de bootstrap. Isso podia inserir ou completar dados fictícios em Production.
+      </p>
+
+      <h3>2. Seeder protegido — depois</h3>
+      <pre><code>var seedDemoData = app.Environment.IsDevelopment()
+    || app.Configuration.GetValue&lt;bool&gt;("Database:SeedDemoData");
+
+if (seedDemoData)
+{
+    DatabaseSeeder.Seed(context);
+}</code></pre>
+      <p>
+        Agora o seeder executa em Development por conveniência ou em qualquer ambiente apenas
+        por configuração explícita. Production permanece seguro por padrão.
+      </p>
+
+      <h3>3. Catch genérico em VendedorController — antes</h3>
+      <pre><code>public async Task&lt;IActionResult&gt; Get()
+{
+    try
+    {
+        var vendedores = await _db.Vendedores
+            .Where(v =&gt; v.DtExclusao == null)
+            .ToListAsync();
+
+        return Ok(vendedores);
+    }
+    catch (Exception ex)
+    {
+        _logger.LogError(ex, "Erro ao buscar vendedores ativos.");
+        return StatusCode(500, "Erro interno do servidor.");
+    }
+}</code></pre>
+      <p>
+        O catch capturava banco indisponível, defeito de código, cancelamento e qualquer outra
+        falha como se fossem o mesmo caso. Isso dificultava diagnóstico e repetia respostas.
+      </p>
+
+      <h3>4. Consulta delegada ao handler global — depois</h3>
+      <pre><code>public async Task&lt;IActionResult&gt; Get()
+{
+    _logger.LogInformation("Buscando vendedores ativos.");
+
+    var vendedores = await _db.Vendedores
+        .Where(v =&gt; v.DtExclusao == null)
+        .ToListAsync();
+
+    if (vendedores.Count == 0)
+        return NotFound("Lista de vendedores vazia.");
+
+    return Ok(vendedores);
+}</code></pre>
+      <p>
+        A ação agora contém apenas leitura e regra esperada. Falhas inesperadas são registradas
+        e convertidas pelo <code>ProblemDetails</code> configurado no pipeline.
+      </p>
+
+      <h3>5. Status de vendedor com catch amplo — antes</h3>
+      <pre><code>try
+{
+    var vendedor = await _db.Vendedores.FindAsync([id], cancellationToken);
+    // validação e alteração
+    await _db.SaveChangesAsync(cancellationToken);
+}
+catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+{
+    throw;
+}
+catch (Exception ex)
+{
+    _logger.LogError(ex, "Erro ao atualizar o status.");
+    return StatusCode(500, "Erro interno do servidor.");
+}</code></pre>
+      <p>
+        Antes havia um catch de cancelamento seguido por outro catch genérico. Exceções
+        inesperadas ainda dependiam do controller para obter uma resposta segura.
+      </p>
+
+      <h3>6. Status de vendedor sem catch duplicado — depois</h3>
+      <pre><code>var vendedor = await _db.Vendedores.FindAsync([id], cancellationToken);
+if (vendedor == null)
+    return NotFound();
+
+if (!request.Ativo.HasValue)
+    return BadRequest("O campo 'ativo' é obrigatório.");
+
+vendedor.DtExclusao = request.Ativo.Value
+    ? null
+    : DateTime.UtcNow;
+vendedor.DtAlteracao = DateTime.UtcNow;
+
+await _db.SaveChangesAsync(cancellationToken);
+return NoContent();</code></pre>
+      <p>
+        O código conserva cancelamento, validação e persistência, mas não tenta transformar
+        qualquer exceção em resposta 500. A operação retorna 204 quando o estado não muda
+        ou após a alteração.
+      </p>
+
+      <h3>7. Recurso inexistente usado como 400 — antes</h3>
+      <pre><code>if (vendaAtual == null)
+{
+    return BadRequest("Venda não encontrada.");
+}
+
+if (vendedor == null)
+{
+    return BadRequest("Vendedor inexistente.");
+}</code></pre>
+      <p>
+        Um recurso inexistente não é uma requisição malformada. Usar <code>400</code> confundia
+        o cliente e dificultava buscar recursos em clientes REST.
+      </p>
+
+      <h3>8. Recurso inexistente usado como 404 — depois</h3>
+      <pre><code>if (vendaAtual == null)
+{
+    return NotFound("Venda inexistente.");
+}
+
+if (vendedor == null)
+{
+    return NotFound("Vendedor inexistente.");
+}</code></pre>
+      <p>
+        Consultas, atualizações e exclusões agora usam 404 quando o recurso não existe.
+        <code>400</code> ficou reservado para dados inválidos ou campos obrigatórios.
+      </p>
+
+      <h3>9. Exclusão física com conflito — antes</h3>
+      <pre><code>var quantidadeVendas = await _db.Vendas
+    .Where(v =&gt; v.VendedorId == id)
+    .CountAsync();
+
+if (quantidadeVendas &gt; 0)
+    return BadRequest("Vendedor possui vendas.");</code></pre>
+      <p>
+        O vendedor existia, mas não podia ser removido. O status 400 não descrevia corretamente
+        o conflito com os dados relacionados.
+      </p>
+
+      <h3>10. Exclusão física com conflito — depois</h3>
+      <pre><code>var quantidadeVendas = await _db.Vendas
+    .Where(v =&gt; v.VendedorId == id)
+    .CountAsync();
+
+if (quantidadeVendas &gt; 0)
+{
+    return Conflict(
+        "O vendedor possui vendas e não pode ser excluído fisicamente.");
+}</code></pre>
+      <p>
+        Agora <code>409 Conflict</code> comunica que a operação é válida para o formato da
+        requisição, mas não pode ser realizada no estado atual dos dados.
+      </p>
+
+      <h3>11. <code>Catch Exception</code> no controller MVC — antes</h3>
+      <pre><code>catch (Exception ex)
+{
+    _logger.LogError(ex, "Falha inesperada ao carregar vendas pela API.");
+    return View(
+        "ErroAPI",
+        new ErroAPIViewModel
+        {
+            Mensagem = "Não foi possível carregar as vendas no momento.",
+            StatusCode = 500
+        });
+}</code></pre>
+      <p>
+        O catch ocultava qualquer tipo de falha e não diferenciava ausência de usuário,
+        indisponibilidade da API, resposta inválida ou JSON malformado.
+      </p>
+
+      <h3>12. Exceções conhecidas no controller MVC — depois</h3>
+      <pre><code>catch (UnauthorizedAccessException ex)
+{
+    _logger.LogWarning(ex, "A conta autenticada não foi encontrada.");
+    return Unauthorized();
+}
+catch (HttpRequestException ex)
+{
+    _logger.LogError(ex, "A API de vendas está indisponível.");
+    return View("ErroAPI", new ErroAPIViewModel
+    {
+        Mensagem = "A API está indisponível no momento.",
+        StatusCode = 502
+    });
+}
+catch (InvalidDataException ex)
+{
+    _logger.LogError(ex, "A API de vendas retornou dados inválidos.");
+    return View("ErroAPI", new ErroAPIViewModel
+    {
+        Mensagem = "A API retornou uma resposta inválida.",
+        StatusCode = 500
+    });
+}</code></pre>
+      <p>
+        O controller distingue os casos esperados e mantém apenas comportamento específico
+        para eles. Falhas verdadeiramente inesperadas podem seguir o pipeline global.
+      </p>
+
+      <h3>13. Painel concentrado no controller — antes</h3>
+      <pre><code>private async Task&lt;(List&lt;VendedorVM&gt;, decimal, int, int, long)&gt;
+    ObterDadosPainelAsync(bool incluirInativos)
+{
+    var quantidade = await _db.Vendedores.CountAsync(...);
+    var projecao = await _db.Projecoes.FirstOrDefaultAsync(...);
+    var vendedores = await (
+        from vendedor in _db.Vendedores
+        join venda in _db.Vendas on vendedor.Id equals venda.VendedorId
+        select vendedor).ToListAsync();
+
+    // formatação, percentuais e ordenação
+}</code></pre>
+      <p>
+        A tupla escondia o significado dos campos e o controller fazia consulta, cálculo,
+        formatação e decisão de apresentação no mesmo método.
+      </p>
+
+      <h3>14. Serviço e resultado tipado — depois</h3>
+      <pre><code>public sealed record PainelVendedoresResult
+{
+    public required IReadOnlyList&lt;VendedorVM&gt; Vendedores { get; init; }
+    public required decimal TotalVendasAtivas { get; init; }
+    public required int Projecao { get; init; }
+    public required int QuantidadeVendedoresAtivos { get; init; }
+    public required long ProjecaoIndividual { get; init; }
+}
+
+public sealed class PainelVendedoresService : IPainelVendedoresService
+{
+    public Task&lt;PainelVendedoresResult&gt; ObterAsync(
+        bool incluirInativos,
+        CancellationToken cancellationToken = default);
+}</code></pre>
+      <p>
+        Cada campo recebe um nome estável e a regra do painel ficou em um serviço. O controller
+        agora chama o serviço e prepara os dados da view ou da resposta AJAX.
+      </p>
+
+      <h3>15. Integração HTTP dentro do controller de vendas — antes</h3>
+      <pre><code>var client = _httpClientFactory.CreateClient(...);
+client.DefaultRequestHeaders.Authorization =
+    new AuthenticationHeaderValue("Bearer", token.AccessToken);
+
+using HttpResponseMessage response =
+    await client.GetAsync("api/v1/venda");
+
+var result = await response.Content.ReadAsStringAsync();
+var vendas = JsonConvert.DeserializeObject&lt;IEnumerable&lt;VendaVM&gt;&gt;(result);</code></pre>
+      <p>
+        Autenticação, criação do token, chamada HTTP, deserialização e formatação eram
+        responsabilidade direta da action.
+      </p>
+
+      <h3>16. Integração HTTP em serviço — depois</h3>
+      <pre><code>public sealed class VendaApiService : IVendaApiService
+{
+    public async Task&lt;IReadOnlyList&lt;VendaVM&gt;&gt; ObterVendasAsync(
+        CancellationToken cancellationToken = default)
+    {
+        // autenticação, HTTP, validação da resposta e deserialização
+    }
+}
+
+var vendas = await _vendaApiService.ObterVendasAsync(
+    HttpContext.RequestAborted);</code></pre>
+      <p>
+        A action ficou responsável pela apresentação e pelo tratamento de casos conhecidos.
+        Autenticação e transporte foram isolados em um serviço com interface substituível.
+      </p>
+
+      <h3>17. Nome e regionais inconsistentes — antes</h3>
+      <pre><code>#region SESSÃO DESTINADA A VARIÁVEIS
+private readonly IHttpClientFactory _httpClientFactory;
+public JsonSerializerSettings Jsonserializersettings { get; }
+#endregion
+
+public class VendaAPIController : Controller
+{
+}</code></pre>
+      <p>
+        Regiões estruturais, capitalização incorreta e nomes sem separação entre palavras
+        aumentavam o ruído e dificultavam a busca.
+      </p>
+
+      <h3>18. Nome e estrutura consistentes — depois</h3>
+      <pre><code>public sealed class VendaApiController : Controller
+{
+    private readonly ILogger&lt;VendaApiController&gt; _logger;
+    private readonly IVendaApiService _vendaApiService;
+}</code></pre>
+      <p>
+        A classe usa PascalCase consistente, os campos privados têm underscore e não há regiões
+        que dividam artificialmente a classe. O nome da rota foi atualizado em layout e home.
+      </p>
+
+      <h3>19. <code>DateTime.Now</code> — antes</h3>
+      <pre><code>vendedor.DtAlteracao = DateTime.Now;
+vendedor.DtExclusao = DateTime.Now;
+projecao.DtInclusao = DateTime.Now;</code></pre>
+      <p>
+        A data podia variar conforme o fuso horário da máquina e dificultava comparações
+        consistentes em ambientes separados.
+      </p>
+
+      <h3>20. <code>DateTime.UtcNow</code> — depois</h3>
+      <pre><code>vendedor.DtAlteracao = DateTime.UtcNow;
+vendedor.DtExclusao = DateTime.UtcNow;
+projecao.DtInclusao = DateTime.UtcNow;</code></pre>
+      <p>
+        Os novos timestamps ficam em UTC, reduzindo ambiguidades de implantação e preparando
+        o código para uma futura abstração com <code>TimeProvider</code>.
+      </p>
+
+      <h3>A. Injeção de dependências — positivo</h3>
+      <pre><code>public sealed class JwtTokenService : IJwtTokenService
+{
+    private readonly IConfiguration _configuration;
+    private readonly UserManager&lt;Users&gt; _userManager;
+
+    public JwtTokenService(
+        IConfiguration configuration,
+        UserManager&lt;Users&gt; userManager)
+    {
+        _configuration = configuration;
+        _userManager = userManager;
+    }
+}</code></pre>
+      <p>
+        As dependências ficam explícitas no constructor. O serviço pode ser substituído em
+        testes por uma implementação fake e não cria infraestrutura internamente.
+      </p>
+
+      <h3>B. Criação direta de HttpClient — negativo</h3>
+      <pre><code>public async Task BuscarAsync()
+{
+    using var client = new HttpClient();
+    client.BaseAddress = new Uri("https://api.exemplo.com/");
+    await client.GetAsync("api/v1/venda");
+}</code></pre>
+      <p>
+        A instância pode interferir no gerenciamento de sockets e não centraliza timeout,
+        autenticação ou URL. A correção é usar <code>IHttpClientFactory</code>.
+      </p>
+
+      <h3>C. HttpClientFactory — positivo</h3>
+      <pre><code>builder.Services.AddHttpClient("Vendas", client =&gt;
+{
+    client.BaseAddress = new Uri("https://api.exemplo.com/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+
+using var client = httpClientFactory.CreateClient("Vendas");
+var vendas = await client.GetAsync("api/v1/venda", cancellationToken);</code></pre>
+      <p>
+        Centraliza endereço, timeout e reutilização. O controller continua responsável apenas
+        por integrar a resposta à interface.
+      </p>
+
+      <h3>D. Catch genérico — negativo</h3>
+      <pre><code>try
+{
+    await _db.SaveChangesAsync();
+}
+catch (Exception ex)
+{
+    _logger.LogError(ex, "Erro.");
+    return StatusCode(500, "Erro interno.");
+}</code></pre>
+      <p>
+        Capturar todas as exceções dificulta distinguir entrada inválida, banco indisponível
+        e defeito de programação. Também exige repetição em todos os endpoints.
+      </p>
+
+      <h3>E. Exceções específicas — positivo</h3>
+      <pre><code>try
+{
+    await _db.SaveChangesAsync(cancellationToken);
+}
+catch (DbUpdateException ex)
+{
+    _logger.LogError(ex, "Falha ao persistir o vendedor {VendedorId}.", id);
+    return Problem(
+        title: "Não foi possível salvar o vendedor.",
+        statusCode: StatusCodes.Status500InternalServerError);
+}</code></pre>
+      <p>
+        A exceção relevante fica explícita e o handler registra contexto útil sem expor detalhes
+        internos ao cliente.
+      </p>
+
+      <h3>F. Middleware global — positivo</h3>
+      <pre><code>app.UseExceptionHandler("/Home/Error");
+
+// Para APIs:
+builder.Services.AddProblemDetails();
+app.UseExceptionHandler();
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options =&gt;
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy =
+            JsonNamingPolicy.CamelCase;
+    });</code></pre>
+      <p>
+        Centraliza respostas inesperadas e mantém os controllers sem repetição de
+        <code>try/catch</code>. O mecanismo deve evitar vazamento de stack trace em produção.
+      </p>
+
+      <h3>G. Controller com regra de negócio — negativo</h3>
+      <pre><code>public async Task&lt;IActionResult&gt; Index()
+{
+    var ativos = await _db.Vendedores.CountAsync(v =&gt; v.DtExclusao == null);
+    var vendas = await _db.Vendas.ToListAsync();
+    var projecao = await _db.Projecoes.FirstOrDefaultAsync();
+
+    // cálculo do painel, formatação e HTTP no mesmo método
+    return View(vendas);
+}</code></pre>
+      <p>
+        O controller conhece banco, cálculo, formatação e apresentação. Isso reduz coesão
+        e impede reutilização da regra.
+      </p>
+
+      <h3>H. Serviço de aplicação — positivo</h3>
+      <pre><code>public sealed class PainelVendedoresService
+{
+    private readonly AppContext _db;
+
+    public PainelVendedoresService(AppContext db)
+    {
+        _db = db;
+    }
+
+    public async Task&lt;PainelVendedoresResult&gt; ObterAsync(
+        bool incluirInativos,
+        CancellationToken cancellationToken)
+    {
+        // consulta, cálculo e projeção do painel
+    }
+}</code></pre>
+      <p>
+        A regra fica em uma classe coerente e reutilizável. O controller passa a coordenar
+        autenticação, chamada do serviço e resultado da view.
+      </p>
+
+      <h3>I. Tupla com muitos campos — negativo</h3>
+      <pre><code>private async Task&lt;(
+    List&lt;VendedorVM&gt; Vendedores,
+    decimal Total,
+    int Projecao,
+    int Quantidade,
+    long Individual)&gt; ObterDadosAsync(bool incluirInativos);</code></pre>
+      <p>
+        Os consumidores precisam conhecer posições e nomes simultaneamente. Campos adicionais
+        exigem mudanças em várias assinaturas.
+      </p>
+
+      <h3>J. Resultado tipado — positivo</h3>
+      <pre><code>public sealed record PainelVendedoresResult
+{
+    public required IReadOnlyList&lt;VendedorVM&gt; Vendedores { get; init; }
+    public required decimal TotalVendasAtivas { get; init; }
+    public required int Projecao { get; init; }
+    public required int QuantidadeVendedoresAtivos { get; init; }
+    public required long ProjecaoIndividual { get; init; }
+}</code></pre>
+      <p>
+        O resultado possui nomes estáveis e autodocumentados. Adições são menos propensas
+        a erros de posição.
+      </p>
+
+      <h3>K. Semântica REST inadequada — negativo</h3>
+      <pre><code>if (vendaAtual == null)
+{
+    return BadRequest("Venda não encontrada.");
+}</code></pre>
+      <p>
+        Um recurso que não existe não é um erro causado por dados malformados da requisição.
+      </p>
+
+      <h3>L. Semântica REST correta — positivo</h3>
+      <pre><code>if (vendaAtual is null)
+{
+    return NotFound(new ProblemDetails
+    {
+        Title = "Venda não encontrada.",
+        Status = StatusCodes.Status404NotFound
+    });
+}</code></pre>
+      <p>
+        Uso correto de <code>404</code> facilita cache, monitoramento e integração por clientes
+        da API.
+      </p>
+
+      <h3>M. Seeder em qualquer ambiente — negativo</h3>
+      <pre><code>var app = builder.Build();
+
+// Executado em Development, Staging e Production
+DatabaseSeeder.Seed(context);</code></pre>
+      <p>
+        Dados fictícios podem aparecer em ambiente real. Além disso, o seeding pode consumir
+        recursos na inicialização.
+      </p>
+
+      <h3>N. Seeder protegido por ambiente — positivo</h3>
+      <pre><code>if (app.Environment.IsDevelopment()
+    || app.Configuration.GetValue&lt;bool&gt;("Database:SeedDemoData"))
+{
+    DatabaseSeeder.Seed(context);
+}</code></pre>
+      <p>
+        O ambiente permanece seguro por padrão. Em implantação, o seeder só executa com
+        decisão explícita.
+      </p>
+
+      <h3>O. <code>DateTime.Now</code> direto — negativo</h3>
+      <pre><code>vendedor.DtAlteracao = DateTime.Now;
+projecao.DtInclusao = DateTime.Now;</code></pre>
+      <p>
+        O resultado depende do fuso horário do servidor e fica difícil testar mudanças no relógio.
+      </p>
+
+      <h3>P. Relógio explícito — positivo</h3>
+      <pre><code>private readonly TimeProvider _timeProvider;
+
+public VendedorService(TimeProvider timeProvider)
+{
+    _timeProvider = timeProvider;
+}
+
+vendedor.DtAlteracao = _timeProvider.GetUtcNow().UtcDateTime;</code></pre>
+      <p>
+        O código usa UTC e permite testes determinísticos com um relógio falso.
+      </p>
+
+      <h3>Q. Nomes inconsistentes — negativo</h3>
+      <pre><code>private readonly ILogger&lt;VendaAPIController&gt; _logger;
+public JsonSerializerSettings Jsonserializersettings { get; }
+public VendedorController(Context db, ILogger&lt;VendedorController&gt; iLogger)</code></pre>
+      <p>
+        Mistura <code>iLogger</code>, campos sem underscore, abreviações e capitalização irregular.
+        Isso torna a leitura menos previsível.
+      </p>
+
+      <h3>R. Nomes consistentes — positivo</h3>
+      <pre><code>public sealed class VendaApiController : Controller
+{
+    private readonly ILogger&lt;VendaApiController&gt; _logger;
+    private readonly IHttpClientFactory _httpClientFactory;
+
+    public JsonSerializerSettings JsonSerializerSettings { get; }
+}</code></pre>
+      <p>
+        Acrônimos conhecidos são normalizados e campos privados seguem um padrão uniforme.
+      </p>
+
+      <h3>S. Validação manual no controller — negativo</h3>
+      <pre><code>if (projecao.Ano.Length != 4)
+    return BadRequest("Ano deve possuir quatro algarismos");
+
+if (projecao.Valor &lt;= 0)
+    return BadRequest("Projeção deve ser maior que zero");</code></pre>
+      <p>
+        Regras ficam acopladas ao HTTP e repetem o mesmo comportamento em cada action.
+      </p>
+
+      <h3>T. DTO com validação declarativa — positivo</h3>
+      <pre><code>public sealed record CriarProjecaoRequest
+{
+    [Required]
+    [RegularExpression(@"^\d{4}$")]
+    public required string Ano { get; init; }
+
+    [Range(0.01, double.MaxValue)]
+    public decimal Valor { get; init; }
+}</code></pre>
+      <p>
+        O modelo declara suas restrições e o binding da API pode retornar uma resposta
+        de validação consistente antes da execução da regra de aplicação.
+      </p>
+    </section>
+
+    <section class="section" id="detalhes-404">
+      <h2>5. Detalhamento: recursos relacionados agora retornam 404</h2>
+
+      <h3>O problema anterior</h3>
+      <p>
+        Ao adicionar ou atualizar uma venda, a API precisava verificar se o vendedor indicado
+        existia. Se o vendedor não fosse encontrado, o código retornava
+        <code>400 Bad Request</code> com uma mensagem como “Vendedor inexistente”.
+      </p>
+      <p>
+        Esse status misturava duas situações diferentes: dados malformados enviados pelo
+        cliente e uma entidade relacionada que não existe no banco. O corpo da venda podia
+        ser válido em seu formato, mas o <code>VendedorId</code> apontava para um registro
+        que não estava disponível.
+      </p>
+
+      <h3>Diferença entre 400 e 404</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Quando representa</th>
+              <th>Exemplo no sistema</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>400 Bad Request</code></td>
+              <td>JSON inválido, campo obrigatório ausente ou valor sem regra de negócio válida.</td>
+              <td>Venda com valor menor ou igual a zero; ano da projeção com menos de quatro caracteres.</td>
+            </tr>
+            <tr>
+              <td><code>404 Not Found</code></td>
+              <td>O recurso principal ou um recurso relacionado necessário não existe no estado atual.</td>
+              <td><code>VendedorId</code> informado não corresponde a nenhum vendedor cadastrado.</td>
+            </tr>
+            <tr>
+              <td><code>409 Conflict</code></td>
+              <td>A operação é válida, mas o estado atual dos dados impede sua execução.</td>
+              <td>Exclusão física de vendedor que ainda possui vendas.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Código antes da correção</h3>
+      <pre><code>var vendedor = await _db.Vendedores
+    .FirstOrDefaultAsync(v =&gt; v.Id == venda.VendedorId);
+
+if (vendedor == null)
+{
+    return BadRequest("Vendedor inexistente.");
+}</code></pre>
+      <p>
+        O <code>400</code> dizia que a requisição era inválida, embora o JSON fosse válido.
+        O problema estava no identificador informado: ele não correspondia a um recurso.
+      </p>
+
+      <h3>Código depois da correção</h3>
+      <pre><code>var vendedor = await _db.Vendedores
+    .FirstOrDefaultAsync(v =&gt; v.Id == venda.VendedorId);
+
+if (vendedor == null)
+{
+    return NotFound("Vendedor inexistente.");
+}</code></pre>
+      <p>
+        A mesma consulta agora usa <code>404</code>. O cliente pode distinguir:
+      </p>
+      <ul>
+        <li><code>400</code>: corrigir o formato ou o valor enviado.</li>
+        <li><code>404</code>: verificar se o vendedor ainda existe, foi removido ou recebeu outro identificador.</li>
+        <li><code>409</code>: resolver o conflito com registros relacionados antes de tentar novamente.</li>
+      </ul>
+
+      <h3>Locais corrigidos</h3>
+      <p>
+        A correção foi aplicada quando uma venda é criada e quando uma venda existente é
+        atualizada. Nos dois casos, o sistema consulta o vendedor antes de persistir.
+      </p>
+      <pre><code>// Ao adicionar
+var vendedor = await _db.Vendedores
+    .FirstOrDefaultAsync(v =&gt; v.Id == venda.VendedorId);
+
+// Ao atualizar
+var vendedor = await _db.Vendedores
+    .FindAsync(venda.VendedorId);</code></pre>
+      <p>
+        Os dois caminhos agora retornam <code>404</code> quando o vendedor não existe.
+        A validação do valor da venda continua separada e continua usando
+        <code>400</code>, pois nesses casos o dado enviado pelo cliente viola uma regra.
+      </p>
+
+      <h3>Benefícios práticos</h3>
+      <ul>
+        <li>Melhor integração com clientes HTTP e bibliotecas REST.</li>
+        <li>Logs e métricas podem separar recursos ausentes de dados enviados incorretamente.</li>
+        <li>O WebApp pode oferecer mensagens diferentes conforme o tipo de erro.</li>
+        <li>Os contratos ficam mais previsíveis para outros consumidores da API.</li>
+      </ul>
+    </section>
+
+    <section class="section" id="detalhes-forwarded">
+      <h2>6. Detalhamento: headers de proxy e links HTTPS</h2>
+
+      <h3>Por que esta configuração é necessária</h3>
+      <p>
+        Em uma implantação direta, o ASP.NET Core recebe a conexão no próprio servidor e
+        normalmente conhece o esquema original da requisição. Em uma implantação com proxy
+        reverso, o proxy recebe HTTPS do navegador e encaminha uma conexão HTTP interna ao
+        processo da aplicação.
+      </p>
+
+      <div class="flow">
+        <div class="node">
+          <strong>Navegador</strong>
+          Solicita <code>https://app.exemplo.com</code>.
+        </div>
+        <div class="node">
+          <strong>Proxy reverso</strong>
+          Recebe HTTPS e encaminha o tráfego interno ao WebApp.
+        </div>
+        <div class="node">
+          <strong>WebApp</strong>
+          Só conhece diretamente a conexão interna, salvo o uso dos forwarded headers.
+        </div>
+      </div>
+
+      <h3>Sem processar os headers</h3>
+      <p>
+        Sem o middleware, o WebApp pode interpretar a comunicação interna como HTTP. Isso
+        afeta recursos que dependem do endereço original, especialmente:
+      </p>
+      <ul>
+        <li>Links de confirmação de e-mail.</li>
+        <li>Links de redefinição de senha.</li>
+        <li>Callbacks e redirecionamentos.</li>
+        <li>Geração de URLs absolutas.</li>
+        <li><code>UseHttpsRedirection</code> e redirecionamentos em produção.</li>
+      </ul>
+      <p>
+        Um link gerado no servidor pode começar com <code>http://</code> mesmo quando o
+        navegador acessou <code>https://</code>. Isso pode produzir links quebrados,
+        misturas inseguras ou URLs publicadas incorretamente.
+      </p>
+
+      <h3>Código aplicado</h3>
+      <pre><code>using Microsoft.AspNetCore.HttpOverrides;
+
+var app = builder.Build();
+
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor
+        | ForwardedHeaders.XForwardedProto,
+    ForwardLimit = 1
+});</code></pre>
+
+      <h3>Headers processados</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Header</th>
+              <th>Significado</th>
+              <th>Uso no sistema</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>X-Forwarded-For</code></td>
+              <td>Informa o endereço IP original antes dos proxies.</td>
+              <td>Permite que o servidor preserve melhor a origem da requisição para logs e segurança.</td>
+            </tr>
+            <tr>
+              <td><code>X-Forwarded-Proto</code></td>
+              <td>Informa o esquema original, normalmente HTTP ou HTTPS.</td>
+              <td>Faz o WebApp gerar links de e-mail e redirecionamentos como HTTPS.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Ordem da configuração</h3>
+      <p>
+        O middleware foi chamado imediatamente após <code>builder.Build()</code>. Ele deve
+        entrar antes de middlewares que dependem do host, esquema ou redirecionamento:
+      </p>
+      <ol>
+        <li><code>UseForwardedHeaders</code> processa os headers originais.</li>
+        <li><code>UseHttpsRedirection</code> usa o esquema já conhecido.</li>
+        <li><code>UseRouting</code> encaminha a requisição.</li>
+        <li><code>UseAuthentication</code> e <code>UseAuthorization</code> aplicam segurança.</li>
+        <li><code>Url.Action</code> gera links públicos coerentes com o esquema original.</li>
+      </ol>
+
+      <h3>Como o link de confirmação muda</h3>
+      <pre><code>var confirmationLink = Url.Action(
+    nameof(ConfirmEmail),
+    "Account",
+    new { userId = user.Id, code },
+    Request.Scheme);</code></pre>
+      <p>
+        Após processar <code>X-Forwarded-Proto: https</code>, <code>Request.Scheme</code>
+        representa o esquema público. Assim, um link pode ser produzido como:
+      </p>
+      <pre><code>https://app.exemplo.com/Account/ConfirmEmail?...=...</code></pre>
+      <p>
+        Sem a correção, o mesmo fluxo poderia gerar um endereço baseado no protocolo interno:
+      </p>
+      <pre><code>http://proxy-interno/Account/ConfirmEmail?...=...</code></pre>
+
+      <h3>Importância do <code>ForwardLimit = 1</code></h3>
+      <p>
+        <code>ForwardLimit = 1</code> limita o número de proxies considerados na lista enviada
+        pelos headers. Isso reduz o risco de endereço ou esquema serem definidos por múltiplos
+        proxies intermediários não confiáveis.
+      </p>
+      <p>
+        Essa configuração não substitui a definição dos proxies conhecidos em toda
+        infraestrutura. Em um ambiente real, o ASP.NET Core só deve confiar em forwarded
+        headers enviados pelo proxy autorizado. O correto é restringir IP, porta e número de
+        hops na configuração de hosting.
+      </p>
+
+      <h3>Fluxo completo após a correção</h3>
+      <ol>
+        <li>O navegador faz uma requisição HTTPS ao proxy público.</li>
+        <li>O proxy encaminha a requisição ao WebApp e envia os headers originais.</li>
+        <li><code>UseForwardedHeaders</code> atualiza o esquema e o endereço conhecidos.</li>
+        <li><code>Url.Action</code> cria links absolutos usando o esquema público HTTPS.</li>
+        <li>Os links de confirmação e redefinição podem ser acessados pelo navegador externo.</li>
+      </ol>
+
+      <aside class="section warning-box">
+        <strong>Importante:</strong> middleware de forwarded headers deve estar alinhado ao
+        proxy real. Se os headers forem aceitos de qualquer origem, um cliente externo poderia
+        tentar informar um endereço ou esquema falso. Em produção, configure proxies conhecidos
+        e mantenha o proxy como único caminho de entrada.
+      </aside>
+    </section>
+
+    <section class="section" id="plano">
+      <h2>7. Plano de correção recomendado</h2>
+      <ol>
+        <li>
+          <strong>Estabilizar segurança e inicialização:</strong>
+          limitar seeding, configurar forwarded headers e consolidar validações de ambiente.
+        </li>
+        <li>
+          <strong>Criar tratamento global de erros:</strong>
+          retirar <code>catch (Exception)</code>, usar <code>ProblemDetails</code> e capturar exceções específicas.
+        </li>
+        <li>
+          <strong>Extrair serviços de aplicação:</strong>
+          Painel, vendas, vendedores, projeções, fotos e identidade.
+        </li>
+        <li>
+          <strong>Substituir tuplas por tipos de resultado:</strong>
+          tornar o painel e os retornos internos explícitos.
+        </li>
+        <li>
+          <strong>Padronizar contratos REST:</strong>
+          400/422 para entrada, 404 para inexistência, 204 para status sem conteúdo e respostas consistentes.
+        </li>
+        <li>
+          <strong>Padronizar nomenclatura e estrutura:</strong>
+          campos privados, acrônimos, nomes de classes e remoção de regiões.
+        </li>
+        <li>
+          <strong>Centralizar tempo e configuração:</strong>
+          usar UTC ou <code>TimeProvider</code> e registrar configurações tipadas.
+        </li>
+        <li>
+          <strong>Adicionar testes:</strong>
+          unitários para regras e integrações para Identity, API, SQLite e painel.
+        </li>
+      </ol>
+      <aside class="section warning-box">
+        <strong>Sugestão de execução futura:</strong> aplicar uma fase por vez, manter os
+        endpoints existentes durante a refatoração e validar com builds e testes antes de
+        alterar o próximo módulo.
+      </aside>
+    </section>
+
+    <footer class="section muted">
+      <p>
+        Conclusão: o sistema possui uma boa base funcional e pontos de segurança modernos,
+        mas precisa principalmente de melhor separação de responsabilidades, semântica HTTP
+        uniforme e maior testabilidade.
+      </p>
+      <p>
+        <strong>Atualização da execução:</strong> nesta etapa foram aplicadas a proteção do
+        seeder por ambiente ou configuração explícita, o registro de
+        <code>ProblemDetails</code>, a extração dos serviços de painel e vendas, o registro
+        tipado do resultado do painel, a correção do roteamento do controller de vendas e a
+        substituição dos timestamps principais por UTC. WebApp e WebApi foram recompilados
+        com zero avisos e zero erros. Os catches genéricos remanescentes, os contratos REST
+        e os testes automatizados continuam como próximas fases.
+      </p>
+      <p>
+        <strong>Continuação aplicada:</strong> os controllers v1, v2 e v3 da API deixaram de
+        usar <code>catch (Exception)</code>. As consultas e operações agora delegam falhas
+        inesperadas ao handler global configurado pela aplicação. O controller de vendas do
+        WebApp passou a capturar apenas acesso negado, HTTP, dados inválidos e JSON inválido.
+        Os recursos inexistentes foram padronizados como <code>404</code>; a exclusão física
+        de vendedor com vendas passou a usar <code>409 Conflict</code>.
+      </p>
+      <p>
+        <strong>Última correção Clean Code aplicada:</strong> vendedores relacionados a uma
+        venda inexistente agora usam <code>404 Not Found</code>, e não mais
+        <code>400 Bad Request</code>. O WebApp passou a processar headers encaminhados por
+        proxy para preservar esquema e endereço HTTPS em links gerados pela aplicação.
+        Testes automatizados não foram iniciados nesta etapa.
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
