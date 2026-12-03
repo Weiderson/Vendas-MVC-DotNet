@@ -113,7 +113,7 @@ Os testes cobrem lógica e integração local, não exploração real de rede, p
 - Identity usa senha com hash, lockout e exigência de e-mail confirmado para emissão de JWT.
 - Uploads têm limite de tamanho, MIME permitido e validação estrutural.
 - EF Core e parâmetros reduzem o risco de SQL injection nas consultas conhecidas.
-- Migrações de bancos legados preservam metadados duplicadas e interrompem sem apagar dados.
+- Migrações de bancos legados preservam metas duplicadas e interrompem sem apagar dados.
 - Nenhuma credencial padrão foi encontrada nesta revisão.
 
 ## Plano de continuidade
@@ -132,73 +132,38 @@ Principais telas capturadas para documentação, demonstração e avaliação.
 ![Página inicial do sistema](images/01-pagina-inicial.png)
 
 
-**1. Página inicial**Navegação principal e ações disponíveis.
+**1. Página inicial** — Navegação principal e ações disponíveis.
 
 
 ![Tela de login](images/02-tela-login.png)
 
 
-**2. Tela de login**Autenticação de contas cadastradas.
-
-
-![Tela de cadastro de conta](images/03-cadastro-conta.png)
-
-
-**3. Cadastro de conta**Criação de conta com confirmação de e-mail.
+**2. Tela de login** — Autenticação de contas cadastradas.
 
 
 ![Painel de projeção anual](images/04-painel-projecao.png)
 
 
-**4. Painel de projeção anual**Metas, vendas e resultados por vendedor.
+**4. Painel de projeção anual** — Metas, vendas e resultados por vendedor.
 
 
-![Tela API Venda](images/05-api-vendas.png)
-
-
-**5. API Venda**Gestão das vendas via API.
-
-
-![Tela API Vendedores](images/06-api-vendedores.png)
-
-
-**6. API Vendedores**Gestão e situação dos vendedores.
-
-
-![Tela API Projeção](images/07-api-projecao.png)
-
-
-**7. API Projeção**Gestão das metas anuais.
-
-
-![Gestão de usuários e perfis](images/08-gestao-usuarios.png)
-
-
-**8. Gestão de usuários**Perfis Administrador e Consulta.
-
-
-![Tela de confirmação de e-mail](images/09-confirmacao-email.png)
-
-
-**9. Confirmação de e-mail**Validação da conta antes do acesso.
 
 
 ![Tela de perfil Consulta](images/10-perfil-consulta.png)
 
 
-**10. Perfil Consulta**Visualização com alterações restritas.
+**10. Perfil Consulta** — Visualização com alterações restritas.
 
 
 ![Tela de erro durante requisição da API](images/11-erro-api.png)
 
 
-**11. Erro da API**Informação de status e orientação para falhas.
+**11. Erro da API** — Informação de status e orientação para falhas.
 
 ## Arquivos associados à auditoria
 
 ### Autenticação e segurança
 
-- [Confirmação de e-mail da conta](confirmacao-email-conta.md)
 - [Como testar a API com JWT](testar-api-com-jwt.md)
 - [Bloqueio de login e proteção contra tentativas repetidas](revisao-bloqueio-lockout-autenticacao.md)
 
@@ -206,7 +171,7 @@ Principais telas capturadas para documentação, demonstração e avaliação.
 
 - [Relatório de auditoria de CORS](auditoria-cors.md)
 - [Configuração de proxy da aplicação](configuracao-proxy.md)
-- [Schemas, contratos e DTOs do Swagger](schemas-dtos-swagger-api.md)
+- [Uso do Swagger](schemas-dtos-swagger-api.md)
 
 ### Testes e interface
 

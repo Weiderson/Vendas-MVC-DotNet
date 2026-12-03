@@ -1,23 +1,23 @@
-# Sistema de Projecao de Vendas
+# Sistema de Projeção de Vendas
 
-Aplicacao ASP.NET Core MVC e Web API para consultar e gerenciar vendedores, vendas, metas e fotos, com painel anual e autenticacao por perfis.
+Aplicação ASP.NET Core MVC e Web API para consultar e gerenciar vendedores, vendas, metas e fotos, com painel anual e autenticação por perfis.
 
 ## Funcionalidades
 
 - Painel anual por vendedor com metas, vendas e graficos.
-- Cadastro e gestao de vendedores, vendas, metas e fotos.
-- Inativacao e reativacao de vendedores sem excluir o historico.
+- Cadastro e gestão de vendedores, vendas, metas e fotos.
+- Inativação e reativação de vendedores sem excluir o histórico.
 - Identity com perfis Consulta e Administrador.
-- API REST versionada com autenticacao JWT e Swagger em Development.
+- API REST versionada com autenticação JWT e Swagger em Development.
 
 ## Arquitetura
 
-- `WebApp`: aplicacao MVC, ASP.NET Core Identity e acesso ao painel.
-- `WebApi`: API REST, regras de negocio e dados de demonstracao.
-- `WebAppUsers.db`: contas, senhas, perfis e sessoes.
+- `WebApp`: aplicação MVC, ASP.NET Core Identity e acesso ao painel.
+- `WebApi`: API REST, regras de negócio e dados de demonstração.
+- `WebAppUsers.db`: contas, senhas, perfis e sessões.
 - `WebApi.db`: vendedores, vendas, metas e fotos.
 
-O painel consulta diretamente `WebApi.db` em algumas telas. As operacoes de alteracao sao feitas pela API sobre o mesmo banco de negocio.
+O painel consulta diretamente `WebApi.db` em algumas telas. As operações de alteração são feitas pela API sobre o mesmo banco de negócio.
 
 ## Requisitos
 
@@ -27,7 +27,7 @@ O painel consulta diretamente `WebApi.db` em algumas telas. As operacoes de alte
 
 ## Executar localmente
 
-Configure a chave JWT conforme [Segredos](#segredos-e-producao).
+Configure a chave JWT conforme [Segredos](#segredos-e-produção).
 
 **Terminal 1 - API:**
 
@@ -52,75 +52,75 @@ dotnet run --project .\WebApp\WebApp.csproj --launch-profile http
 
 ## Telas do sistema
 
-As capturas abaixo apresentam os principais fluxos da aplicacao.
+As capturas abaixo apresentam os principais fluxos da aplicação.
 
 <details open>
-<summary>1. Pagina inicial</summary>
+<summary>1. Página inicial — Visão geral do sistema</summary>
 
-<p align="center"><img src="docs/images/01-pagina-inicial.png" alt="Pagina inicial do sistema" width="900"></p>
+<p align="center"><img src="docs/images/01-pagina-inicial.png" alt="Página inicial do sistema" width="900"></p>
 </details>
 
 <details>
-<summary>2. Tela de login</summary>
+<summary>2. Tela de login — Acesso com e-mail e senha</summary>
 
-<p align="center"><img src="docs/images/02-tela-login.png" alt="Tela de autenticacao" width="900"></p>
+<p align="center"><img src="docs/images/02-tela-login.png" alt="Tela de autenticação" width="900"></p>
 </details>
 
 <details>
-<summary>3. Cadastro de conta</summary>
+<summary>3. Cadastro de conta — Criação de nova conta</summary>
 
 <p align="center"><img src="docs/images/03-cadastro-conta.png" alt="Tela de cadastro de conta" width="900"></p>
 </details>
 
 <details>
-<summary>4. Painel de projeção anual</summary>
+<summary>4. Painel de projeção anual — Metas e vendas por vendedor</summary>
 
 <p align="center"><img src="docs/images/04-painel-projecao.png" alt="Painel anual de vendas e metas" width="900"></p>
 </details>
 
 <details>
-<summary>5. API Venda</summary>
+<summary>5. API Venda — Gestão de vendas pela API</summary>
 
-<p align="center"><img src="docs/images/05-api-vendas.png" alt="Tela de gestao de vendas" width="900"></p>
+<p align="center"><img src="docs/images/05-api-vendas.png" alt="Tela de gestão de vendas" width="900"></p>
 </details>
 
 <details>
-<summary>6. API Vendedores</summary>
+<summary>6. API Vendedores — Gestão dos vendedores</summary>
 
-<p align="center"><img src="docs/images/06-api-vendedores.png" alt="Tela de gestao de vendedores" width="900"></p>
+<p align="center"><img src="docs/images/06-api-vendedores.png" alt="Tela de gestão de vendedores" width="900"></p>
 </details>
 
 <details>
-<summary>7. API Projecao</summary>
+<summary>7. API Projeção — Gestão das metas anuais</summary>
 
-<p align="center"><img src="docs/images/07-api-projecao.png" alt="Tela de gestao de metas" width="900"></p>
+<p align="center"><img src="docs/images/07-api-projecao.png" alt="Tela de gestão de metas" width="900"></p>
 </details>
 
 <details>
-<summary>8. Gestao de usuarios</summary>
+<summary>8. Gestão de usuários — Perfis de acesso</summary>
 
-<p align="center"><img src="docs/images/08-gestao-usuarios.png" alt="Tela de gestao de usuarios e perfis" width="900"></p>
+<p align="center"><img src="docs/images/08-gestao-usuarios.png" alt="Tela de gestão de usuários e perfis" width="900"></p>
 </details>
 
 <details>
-<summary>9. Confirmacao de e-mail</summary>
+<summary>9. Confirmação de e-mail — Validação da conta</summary>
 
-<p align="center"><img src="docs/images/09-confirmacao-email.png" alt="Tela de confirmacao de e-mail" width="900"></p>
+<p align="center"><img src="docs/images/09-confirmacao-email.png" alt="Tela de confirmação de e-mail" width="900"></p>
 </details>
 
 <details>
-<summary>10. Perfil Consulta</summary>
+<summary>10. Perfil Consulta — Alterações restritas</summary>
 
 <p align="center"><img src="docs/images/10-perfil-consulta.png" alt="Tela exibida para perfil Consulta" width="900"></p>
 </details>
 
 <details>
-<summary>11. Erro da API</summary>
+<summary>11. Erro da API — Orientação sobre falhas</summary>
 
-<p align="center"><img src="docs/images/11-erro-api.png" alt="Tela de erro durante requisicao da API" width="900"></p>
+<p align="center"><img src="docs/images/11-erro-api.png" alt="Tela de erro durante requisição da API" width="900"></p>
 </details>
 
-## Dados de demonstracao
+## Dados de demonstração
 
 O seed cria, em banco vazio:
 
@@ -128,46 +128,43 @@ O seed cria, em banco vazio:
 - 60 vendas: 5 vendas por vendedor em 2025 e 5 em 2026.
 - Meta de R$ 4.000.000 em 2025.
 - Meta de R$ 4.300.000 em 2026.
-- 6 fotos de demonstracao.
+- 6 fotos de demonstração.
 
-Dados existentes nao sao substituidos pela inicializacao.
+Dados existentes não são substituídos pela inicialização.
 
 ## Perfis
 
 - **Consulta:** pode listar e consultar dados.
 - **Administrador:** pode cadastrar, alterar e excluir registros e gerenciar perfis.
 
-Novas contas recebem o perfil Consulta. O primeiro administrador e configurado depois do cadastro e confirmacao do e-mail:
+Novas contas recebem o perfil Consulta. O primeiro administrador é configurado depois do cadastro e da confirmação do e-mail:
 
 ```powershell
 dotnet run --project .\WebApp\WebApp.csproj -- --configurar-administrador
 ```
 
-O sistema protege o ultimo administrador contra rebaixamento.
+O sistema protege o último administrador contra rebaixamento.
 
-## Segredos e producao
+## Segredos e produção
 
-Cada projeto possui um `UserSecretsId`. Gere uma chave de 256 bits e configure o mesmo valor nos dois projetos:
+Cada projeto possui um `UserSecretsId`. Gere uma chave Base64 de 256 bits e configure o mesmo valor nos dois projetos:
 
-```powershell
-$bytes = New-Object byte[] 32
-[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
-$jwtKey = [Convert]::ToBase64String($bytes)
-dotnet user-secrets set "Jwt:SigningKey" $jwtKey --project .\WebApi\WebApi.csproj
-dotnet user-secrets set "Jwt:SigningKey" $jwtKey --project .\WebApp\WebApp.csproj
-Remove-Variable jwtKey, bytes
-```
+1. Abra um terminal na raiz do repositório.
+2. Gere a chave em um gerenciador de segredos seguro.
+3. Execute `dotnet user-secrets set "Jwt:SigningKey" "<chave>"` no projeto `WebApi`.
+4. Execute o mesmo comando no projeto `WebApp`, usando exatamente a mesma chave.
+5. Reinicie os dois projetos.
 
-Em producao:
+Em produção:
 
 - Use HTTPS e configure `WebApi__BaseUrl` e `WebApp__BaseUrl`.
 - Configure `Cors__AllowedOrigins__0` com a origem HTTPS do WebApp.
 - Configure o JWT com um gerenciador de segredos.
-- Configure proxies confiaveis somente em `Proxy:KnownProxies`.
-- Nao habilite Swagger fora de Development.
-- Nao exponha publicamente `/metrics`.
+- Configure proxies confiáveis somente em `Proxy:KnownProxies`.
+- Não habilite Swagger fora de Development.
+- Não exponha publicamente `/metrics`.
 
-Consulte `WebApi/appsettings.Production.json` antes da implantacao.
+Consulte `WebApi/appsettings.Production.json` antes da implantação.
 
 ## Testes
 
@@ -179,7 +176,7 @@ dotnet restore .\WebApi\WebApi.csproj
 dotnet test .\tests\Vendas.IntegrationTests\Vendas.IntegrationTests.csproj
 ```
 
-## Documentacao
+## Documentação
 
 - [Auditoria completa da API](docs/auditoria-completa-api.md)
 

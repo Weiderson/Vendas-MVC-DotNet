@@ -1,75 +1,39 @@
-Arquitetura e Rede
+# Configuração de proxy
 
-# Configuração de Proxy da Aplicação
+## Proxy da aplicação
 
-Documentação de como o **WebApp** e a **WebApi** tratam o encaminhamento de
-requisições (padrão Proxy/BFF via `HttpClient`) e cabeçalhos de proxy reverso (`ForwardedHeaders`).
+O WebApp atua como backend intermediário para o navegador:
 
-## Visão Geral
+1. O navegador chama uma rota do WebApp por cookie.
+2. O WebApp valida o usuário autenticado.
+3. O WebApp gera o JWT.
+4. O WebApp envia a requisição à WebApi com `Authorization: Bearer <token>`.
 
-O sistema não utiliza um proxy reverso HTTP transparente (como YARP ou Nginx) para repassar rotas diretamente
-do navegador à API. Em vez disso, o proxy está organizado em **duas camadas complementares**:
+Essa arquitetura reduz a exposição do JWT ao navegador.
 
-- **Proxy de Aplicação (BFF / Server-to-Server):** o `WebApp` recebe as requisições do navegador por cookie e as encaminha à `WebApi` usando `HttpClient` com token JWT.
-- **Proxy Reverso de Infraestrutura (`ForwardedHeaders`):** o `WebApp` lê `X-Forwarded-For` e `X-Forwarded-Proto` quando hospedado atrás de um balanceador ou proxy externo.
+## Proxy reverso
 
-## 1. Proxy de Aplicação (BFF): `WebApp` → `WebApi`
+Quando o WebApp estiver atrás de Nginx, IIS, balanceador ou plataforma de hospedagem, configure os proxies conhecidos em `Proxy:KnownProxies`.
 
-Em `WebApp/Program.cs`, a URL base da API é lida da chave `WebApi:BaseUrl`, validada
-(exigindo HTTPS fora de `Development` e proibindo credenciais embutidas na URL) e registrada em um
-`HttpClient` nomeado:
-
-```
-var webApiClientSettings = new WebApiClientSettings(webApiBaseUri);
-builder.Services.AddSingleton(webApiClientSettings);
-builder.Services.AddHttpClient(WebApiClientSettings.ClientName, client =>
+```json
 {
-    client.BaseAddress = webApiClientSettings.BaseAddress;
-});
+  "Proxy": {
+    "TrustForwardedHeaders": true,
+    "KnownProxies": [
+      "127.0.0.1"
+    ]
+  }
+}
 ```
 
-1. **1. Navegador → WebApp**
-   As views chamam rotas do próprio `WebApp` (`/VendaApi`, `/VendedorApi`, `/ProjecaoApi`, `/VendedorApp`) autenticadas por cookie do Identity.
-2. **2. Emissão de JWT**
-   Os serviços do `WebApp` (`VendaApiService`, `VendedorApiService`, `ProjecaoApiService`) identificam o usuário logado e geram um JWT de 15 minutos via `JwtTokenService`.
-3. **3. WebApp → WebApi**
-   O `HttpClient` envia a requisição para `WebApi:BaseUrl` (ex.: `http://localhost:5152/`) com o cabeçalho `Authorization: Bearer <JWT>`.
+O sistema aceita os cabeçalhos `X-Forwarded-For` e `X-Forwarded-Proto` somente de proxies conhecidos e limita a cadeia a um salto.
 
-## 2. Chamada Reversa de Identidade: `WebApi` → `WebApp`
+## HTTPS em produção
 
-Em `WebApi/Program.cs`, a API também registra um cliente HTTP apontando para `WebApp:BaseUrl`
-(`http://localhost:5085/` em `WebApi/appsettings.json`) para validar credenciais de login diretamente
-no Identity do `WebApp`:
+Fora de Development:
 
-```
-builder.Services.AddHttpClient("WebAppIdentity", client =>
-{
-    client.BaseAddress = webAppBaseUri;
-    client.Timeout = TimeSpan.FromSeconds(15);
-});
-```
-
-## 3. Proxy Reverso (`ForwardedHeaders`)
-
-O `WebApp/Program.cs` configura o middleware `UseForwardedHeaders` antes do roteamento e da autenticação:
-
-```
-app.UseForwardedHeaders(new ForwardedHeadersOptions
-{
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-    ForwardLimit = 1
-});
-```
-
-| Configuração | Comportamento atual |
-| --- | --- |
-| `X-Forwarded-For` | Preserva o IP original do cliente quando há 1 proxy reverso à frente do `WebApp`. |
-| `X-Forwarded-Proto` | Permite identificar corretamente se a requisição externa chegou via `https` ou `http`. |
-| `ForwardLimit = 1` | Aceita apenas 1 salto de proxy, evitando falsificação de cabeçalhos em cadeias mais longas. |
-| `KnownProxies` / `KnownNetworks` | Mantém o padrão do ASP.NET Core (confia apenas em loopback local até que IPs de proxy sejam configurados). |
-
-## 4. Pontos de Atenção em Produção
-
-- **Proxy reverso externo na frente do `WebApp`:** se o proxy (Nginx, IIS, Cloud/Container) não estiver em `localhost`, será necessário informar `KnownProxies` ou `KnownNetworks` em `ForwardedHeadersOptions`, senão os cabeçalhos encaminhados serão ignorados.
-- **`WebApi` atrás de proxy reverso:** atualmente `WebApi/Program.cs` não chama `UseForwardedHeaders`. Se a `WebApi` ficar exposta atrás de um proxy/terminador TLS externo, adicione a mesma configuração antes de `UseHttpsRedirection()`.
-- **HTTPS obrigatório fora de `Development`:** tanto `WebApp:BaseUrl` quanto `WebApi:BaseUrl` são validados na inicialização para exigir `https://` em produção.
+- a WebApi exige URLs HTTPS;
+- o WebApp aplica HSTS;
+- o redirecionamento HTTPS é habilitado;
+- CORS vazio é rejeitado na inicialização;
+- origens CORS devem ser HTTPS.

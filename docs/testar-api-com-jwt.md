@@ -12,7 +12,7 @@ envia o token no cabeçalho Bearer.
 - Tenha uma conta cadastrada e com o e-mail confirmado. Se ainda não tiver, acesse `http://localhost:5085/Account/Register`. Em Development sem SMTP, o link de confirmação é registrado nos logs do WebApp.
 - Inicie a API e o WebApp em terminais separados e mantenha ambos abertos.
 
-## 1Inicie a API
+## 1. Inicie a API
 
 Em um terminal PowerShell, na raiz do repositório:
 
@@ -20,7 +20,7 @@ Em um terminal PowerShell, na raiz do repositório:
 
 A API ficará disponível em `http://localhost:5152`.
 
-## 2Inicie o WebApp
+## 2. Inicie o WebApp
 
 Abra outro terminal PowerShell, também na raiz:
 
@@ -28,7 +28,7 @@ Abra outro terminal PowerShell, também na raiz:
 
 O WebApp ficará disponível em `http://localhost:5085`.
 
-## 3Solicite o token
+## 3. Solicite o token
 
 Abra um terceiro terminal PowerShell e cole o bloco completo. A senha será solicitada sem aparecer na tela.
 
@@ -52,7 +52,7 @@ Write-Host "Token copiado. Cole-o em Authorize no Swagger."
 A resposta informa `token_type = Bearer` e `expires_in = 900` (15 minutos).
 O token não é impresso pelo script; ele é copiado para a área de transferência.
 
-## 4Autorize no Swagger
+## 4. Autorize no Swagger
 
 1. Abra `http://localhost:5152/swagger`.
 2. Clique em **Authorize**.
