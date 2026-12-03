@@ -2,10 +2,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Swashbuckle.AspNetCore.Annotations;
 using WebApi.Application.ViewModel;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
+using SkiaSharp;
 
 namespace WebApi.Controllers.v3
 {
@@ -13,7 +13,6 @@ namespace WebApi.Controllers.v3
     [ApiController]
     [Route("api/v{version:apiVersion}/foto")]
     [ApiVersion("3.0")]
-    [SwaggerResponse(200, "OK", typeof(FotoVM))]
     public class FotoController : ControllerBase
     {
         private readonly Context _db;
@@ -26,22 +25,42 @@ namespace WebApi.Controllers.v3
         }
 
         [HttpGet]
-        public async Task<IActionResult> Get()
+        [ProducesResponseType(typeof(IEnumerable<Foto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> Get(
+            [FromQuery] int? pagina = null,
+            [FromQuery] int? tamanhoPagina = null)
         {
             _logger.LogInformation("Buscando fotos.");
-
-            var fotos = await _db.Fotos.ToListAsync();
-
-            if (fotos.Count == 0)
-                return NotFound("Lista de fotos vazia.");
+            var consulta = _db.Fotos.AsNoTracking();
+            if (pagina.HasValue || tamanhoPagina.HasValue)
+            {
+                var paginaAtual = Math.Max(pagina ?? 1, 1);
+                var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
+                consulta = consulta
+                    .Skip((paginaAtual - 1) * tamanhoAtual)
+                    .Take(tamanhoAtual);
+            }
+            var fotos = await consulta
+                .Select(foto => new
+                {
+                    foto.Id,
+                    foto.VendedorId,
+                    foto.NomeArquivo,
+                    foto.TipoArquivo,
+                    foto.DtInclusao,
+                    foto.DtExclusao
+                })
+                .ToListAsync();
 
             _logger.LogInformation("Retornando {QuantidadeFotos} fotos.", fotos.Count);
             return Ok(fotos);
         }
 
 
-        [HttpGet]
-        [Route("{id}")]
+        [HttpGet("{id}")]
+        [HttpGet("vendedor/{id}")]
+        [ProducesResponseType(typeof(Foto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Get(long id)
         {
             _logger.LogInformation("Buscando foto do vendedor {VendedorId}.", id);
@@ -55,9 +74,24 @@ namespace WebApi.Controllers.v3
             return Ok(foto);
         }
 
+        [HttpGet("arquivo/{fotoId}")]
+        [ProducesResponseType(typeof(Foto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetPorFoto(long fotoId)
+        {
+            var foto = await _db.Fotos.AsNoTracking()
+                .FirstOrDefaultAsync(f => f.Id == fotoId);
+            if (foto == null)
+                return NotFound(new { message = "Foto inexistente." });
+            return Ok(foto);
+        }
+
 
         [HttpDelete]
+        [Authorize(Roles = "Administrador")]
         [Route("{id}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(long id)
         {
             _logger.LogInformation("Excluindo foto {FotoId}.", id);
@@ -76,7 +110,13 @@ namespace WebApi.Controllers.v3
 
 
         [HttpPost]
+        [Authorize(Roles = "Administrador")]
         [Route("Upload")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [RequestSizeLimit(5_500_000)]
         [RequestFormLimits(MultipartBodyLengthLimit = 5_500_000)]
         public async Task<IActionResult> Upload([FromForm] FotoVM foto)
@@ -87,9 +127,9 @@ namespace WebApi.Controllers.v3
             if (foto.File is not { Length: > 0 } file)
                 return BadRequest("É necessário enviar um arquivo de imagem.");
 
-            var validationError = await ValidateFileAsync(file);
-            if (validationError != null)
-                return validationError;
+            var imagemSanitizada = await SanitizarImagemAsync(file);
+            if (imagemSanitizada.Erro != null)
+                return imagemSanitizada.Erro;
 
             var vendedor = await _db.Vendedores.FindAsync(foto.VendedorId);
             if (vendedor == null || !vendedor.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
@@ -100,16 +140,10 @@ namespace WebApi.Controllers.v3
             if (existingPhoto != null)
                 return Conflict("Já existe uma foto na base de dados para o vendedor informado.");
 
-            var fileData = new byte[checked((int)file.Length)];
-            await using (var uploadStream = file.OpenReadStream())
-            {
-                await uploadStream.ReadExactlyAsync(fileData.AsMemory(), HttpContext.RequestAborted);
-            }
-
             var newPhoto = new Foto
             {
                 VendedorId = foto.VendedorId,
-                ConteudoArquivo = fileData,
+                ConteudoArquivo = imagemSanitizada.Conteudo!,
                 NomeArquivo = Path.GetFileName(file.FileName),
                 TipoArquivo = file.ContentType.ToLowerInvariant()
             };
@@ -122,6 +156,11 @@ namespace WebApi.Controllers.v3
         }
 
         [HttpPut("{id}")]
+        [Authorize(Roles = "Administrador")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [RequestSizeLimit(5_500_000)]
         [RequestFormLimits(MultipartBodyLengthLimit = 5_500_000)]
         public async Task<IActionResult> Replace(long id, [FromForm] FotoVM foto)
@@ -132,9 +171,9 @@ namespace WebApi.Controllers.v3
             if (foto.File is not { Length: > 0 } file)
                 return BadRequest("É necessário enviar um arquivo de imagem.");
 
-            var validationError = await ValidateFileAsync(file);
-            if (validationError != null)
-                return validationError;
+            var imagemSanitizada = await SanitizarImagemAsync(file);
+            if (imagemSanitizada.Erro != null)
+                return imagemSanitizada.Erro;
 
             var vendedor = await _db.Vendedores.FindAsync(foto.VendedorId);
             if (vendedor == null || !vendedor.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
@@ -146,13 +185,7 @@ namespace WebApi.Controllers.v3
             if (existingPhoto == null)
                 return NotFound("Foto inexistente para o vendedor informado.");
 
-            var fileData = new byte[checked((int)file.Length)];
-            await using (var uploadStream = file.OpenReadStream())
-            {
-                await uploadStream.ReadExactlyAsync(fileData.AsMemory(), HttpContext.RequestAborted);
-            }
-
-            existingPhoto.ConteudoArquivo = fileData;
+            existingPhoto.ConteudoArquivo = imagemSanitizada.Conteudo!;
             existingPhoto.NomeArquivo = Path.GetFileName(file.FileName);
             existingPhoto.TipoArquivo = file.ContentType.ToLowerInvariant();
             await _db.SaveChangesAsync(HttpContext.RequestAborted);
@@ -161,51 +194,51 @@ namespace WebApi.Controllers.v3
             return Ok();
         }
 
-        private async Task<IActionResult?> ValidateFileAsync(IFormFile file)
+        private async Task<(IActionResult? Erro, byte[]? Conteudo)> SanitizarImagemAsync(IFormFile file)
         {
             const long maximumFileSize = 5 * 1024 * 1024;
+            const int maximumWidth = 4096;
+            const int maximumHeight = 4096;
+            const int maximumPixels = 16_777_216;
             if (file.Length > maximumFileSize)
-                return StatusCode(StatusCodes.Status413PayloadTooLarge, "O arquivo não pode exceder 5 MiB.");
+                return (StatusCode(StatusCodes.Status413PayloadTooLarge, "O arquivo não pode exceder 5 MiB."), null);
 
             if (string.IsNullOrWhiteSpace(file.ContentType))
-                return BadRequest("O tipo de conteúdo da imagem é obrigatório.");
+                return (BadRequest("O tipo de conteúdo da imagem é obrigatório."), null);
 
             var contentType = file.ContentType.ToLowerInvariant();
             if (contentType is not ("image/png" or "image/jpeg"))
-                return BadRequest("Apenas arquivos PNG ou JPEG são permitidos.");
-
-            var signatureLength = contentType == "image/png" ? 8 : 3;
-            if (file.Length < signatureLength)
-                return BadRequest("O conteúdo do arquivo não corresponde a uma imagem PNG ou JPEG válida.");
-
-            var signature = new byte[signatureLength];
-            await using var signatureStream = file.OpenReadStream();
-            await signatureStream.ReadExactlyAsync(signature.AsMemory(), HttpContext.RequestAborted);
-            return IsValidImageSignature(contentType, signature)
-                ? null
-                : BadRequest("O conteúdo do arquivo não corresponde a uma imagem PNG ou JPEG válida.");
-        }
-
-        private static bool IsValidImageSignature(string contentType, byte[] signature)
-        {
-            if (contentType == "image/png")
+                return (BadRequest("Apenas arquivos PNG ou JPEG são permitidos."), null);
+            await using var stream = file.OpenReadStream();
+            try
             {
-                return signature[0] == 0x89
-                    && signature[1] == 0x50
-                    && signature[2] == 0x4E
-                    && signature[3] == 0x47
-                    && signature[4] == 0x0D
-                    && signature[5] == 0x0A
-                    && signature[6] == 0x1A
-                    && signature[7] == 0x0A;
-            }
+                using var imagem = SKBitmap.Decode(stream);
+                if (imagem is null || imagem.Width <= 0 || imagem.Height <= 0)
+                    return (ErroImagemInvalida(), null);
+                if (imagem.Width > maximumWidth || imagem.Height > maximumHeight ||
+                    imagem.Width * imagem.Height > maximumPixels)
+                    return (BadRequest("A imagem excede o limite de 4096 x 4096 pixels ou 16 megapixels."), null);
 
-            return contentType == "image/jpeg"
-                && signature[0] == 0xFF
-                && signature[1] == 0xD8
-                && signature[2] == 0xFF;
+                using var limpa = new SKBitmap(
+                    new SKImageInfo(imagem.Width, imagem.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+                using (var canvas = new SKCanvas(limpa))
+                    canvas.DrawBitmap(imagem, 0, 0);
+
+                using var imagemLimpa = SKImage.FromBitmap(limpa);
+                var formato = contentType == "image/png"
+                    ? SKEncodedImageFormat.Png
+                    : SKEncodedImageFormat.Jpeg;
+                using var dados = imagemLimpa.Encode(formato, 90);
+                return (null, dados.ToArray());
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                return (ErroImagemInvalida(), null);
+            }
         }
+
+        private BadRequestObjectResult ErroImagemInvalida() =>
+            BadRequest("O conteúdo do arquivo não corresponde a uma imagem PNG ou JPEG válida.");
     }
 }
-
 

@@ -6,7 +6,7 @@ namespace WebApp.Models
 {
     public partial class Vendedor
     {
-        [Key, ForeignKey(nameof(Fotos))]
+        [Key]
         [DisplayName("Identificador")]
         public long Id { get; set; }
 

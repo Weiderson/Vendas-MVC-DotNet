@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.RateLimiting;
 using WebApi.Contracts;
 
 namespace WebApi.Controllers.v1;
@@ -26,6 +27,7 @@ public sealed class AuthController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("login")]
+    [EnableRateLimiting("login")]
     [ProducesResponseType(typeof(ApiTokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -46,14 +48,14 @@ public sealed class AuthController : ControllerBase
         {
             _logger.LogError(ex, "Could not reach the WebApp Identity service.");
             return Problem(
-                title: "The authentication service is unavailable.",
+                title: "O serviço de autenticação está indisponível.",
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             _logger.LogError(ex, "The WebApp Identity service timed out.");
             return Problem(
-                title: "The authentication service timed out.",
+                title: "O serviço de autenticação excedeu o tempo limite.",
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
@@ -61,12 +63,12 @@ public sealed class AuthController : ControllerBase
         {
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
-                return Unauthorized();
+                return Unauthorized(new { message = "E-mail, senha ou confirmação de conta inválidos." });
             }
 
             if (response.StatusCode == HttpStatusCode.BadRequest)
             {
-                return BadRequest();
+                return BadRequest(new { message = "Os dados de autenticação são inválidos." });
             }
 
             if (!response.IsSuccessStatusCode)
@@ -75,7 +77,7 @@ public sealed class AuthController : ControllerBase
                     "The WebApp Identity service returned HTTP {StatusCode}.",
                     (int)response.StatusCode);
                 return Problem(
-                    title: "The authentication service returned an unexpected response.",
+                    title: "O serviço de autenticação retornou uma resposta inesperada.",
                     statusCode: StatusCodes.Status502BadGateway);
             }
 
@@ -89,7 +91,7 @@ public sealed class AuthController : ControllerBase
             {
                 _logger.LogError(ex, "The WebApp Identity service returned an invalid token response.");
                 return Problem(
-                    title: "The authentication service returned an invalid response.",
+                    title: "O serviço de autenticação retornou uma resposta inválida.",
                     statusCode: StatusCodes.Status502BadGateway);
             }
 
@@ -100,7 +102,7 @@ public sealed class AuthController : ControllerBase
             {
                 _logger.LogError("The WebApp Identity service returned an incomplete token response.");
                 return Problem(
-                    title: "The authentication service returned an invalid response.",
+                    title: "O serviço de autenticação retornou uma resposta inválida.",
                     statusCode: StatusCodes.Status502BadGateway);
             }
 

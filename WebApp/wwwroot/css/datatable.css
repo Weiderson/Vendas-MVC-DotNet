@@ -29,6 +29,24 @@ table.dataTable.sales-table td.sale-seller {
     width: 25%;
 }
 
+table.dataTable.users-table th.user-profile,
+table.dataTable.users-table td.user-profile {
+    min-width: 9rem;
+}
+
+table.dataTable.users-table th:last-child,
+table.dataTable.users-table td:last-child,
+table.dataTable#projecoesTabela th:last-child,
+table.dataTable#projecoesTabela td:last-child {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.user-profile-select {
+    min-width: 9rem;
+    max-width: 12rem;
+}
+
 table.dataTable.vendor-api-table td.vendor-wrap,
 table.dataTable.vendor-api-table ul.dtr-details li.vendor-wrap {
     overflow-wrap: anywhere;

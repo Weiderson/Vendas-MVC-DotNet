@@ -62,6 +62,7 @@ public sealed class VendedorApiController(
     }
 
     [HttpPost]
+    [Authorize(Roles = PerfisAcesso.Administrador)]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> Criar(VendedorApiInput vendedor)
     {
@@ -71,6 +72,7 @@ public sealed class VendedorApiController(
     }
 
     [HttpPut]
+    [Authorize(Roles = PerfisAcesso.Administrador)]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> Editar(VendedorApiInput vendedor)
     {
@@ -80,6 +82,7 @@ public sealed class VendedorApiController(
     }
 
     [HttpDelete]
+    [Authorize(Roles = PerfisAcesso.Administrador)]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> Excluir(long id)
     {
@@ -117,6 +120,7 @@ public sealed class VendedorApiController(
     }
 
     [HttpPost]
+    [Authorize(Roles = PerfisAcesso.Administrador)]
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(5_500_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 5_500_000)]
@@ -133,6 +137,7 @@ public sealed class VendedorApiController(
     }
 
     [HttpDelete]
+    [Authorize(Roles = PerfisAcesso.Administrador)]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> ExcluirFoto(long fotoId)
     {

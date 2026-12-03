@@ -8,7 +8,8 @@ using WebApp.Data;
 using WebApp.Models;
 using WebApp.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+var configurarAdministrador = args.Length == 1 && args[0] == "--configurar-administrador";
+var builder = WebApplication.CreateBuilder(configurarAdministrador ? [] : args);
 
 var configuredWebApiBaseUrl = builder.Configuration["WebApi:BaseUrl"]
     ?? throw new InvalidOperationException(
@@ -89,6 +90,32 @@ builder.Services
         })
     .AddEntityFrameworkStores<UserContext>()
     .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.ExpireTimeSpan = TimeSpan.FromHours(2);
+    options.SlidingExpiration = true;
+    options.AccessDeniedPath = "/Account/AcessoNegado";
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        if (context.Request.Headers.XRequestedWith == "XMLHttpRequest")
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        else
+            context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Headers.XRequestedWith == "XMLHttpRequest")
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        else
+            context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+});
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.Zero);
+builder.Services.AddScoped<GerenciadorPerfis>();
 builder.Services.AddTransient<IAccountEmailSender, SmtpAccountEmailSender>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IPainelVendedoresService, PainelVendedoresService>();
@@ -111,6 +138,32 @@ using (var scope = app.Services.CreateScope())
     if (userContext is SqliteUserContext sqliteUserContext)
     {
         SqliteUserMigrationBootstrapper.Apply(sqliteUserContext);
+    }
+    await scope.ServiceProvider.GetRequiredService<GerenciadorPerfis>().CriarPerfisAsync();
+    if (configurarAdministrador)
+    {
+        Console.Write("E-mail da conta confirmada: ");
+        var email = Console.ReadLine();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Users>>();
+        var user = string.IsNullOrWhiteSpace(email) ? null : await userManager.FindByEmailAsync(email.Trim());
+        if (user == null)
+        {
+            Console.Error.WriteLine("Conta não encontrada.");
+            Environment.ExitCode = 1;
+            return;
+        }
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<GerenciadorPerfis>()
+                .DefinirPerfilAsync(user, PerfisAcesso.Administrador, primeiroAdministrador: true);
+            Console.WriteLine("Administrador inicial configurado.");
+        }
+        catch (PerfilException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            Environment.ExitCode = 1;
+        }
+        return;
     }
 }
 

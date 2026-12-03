@@ -24,16 +24,24 @@ namespace WebApi.Controllers.v1
         }
 
         [HttpGet]
-        public async Task<IActionResult> Get([FromQuery] bool incluirInativos = false)
+        public async Task<IActionResult> Get(
+            [FromQuery] bool incluirInativos = false,
+            [FromQuery] int? pagina = null,
+            [FromQuery] int? tamanhoPagina = null)
         {
             _logger.LogInformation("Buscando vendedores. Incluir inativos: {IncluirInativos}.", incluirInativos);
-
-            var vendedores = await _db.Vendedores
-                .Where(v => incluirInativos || v.Situacao == "Ativo")
-                .ToListAsync();
-
-            if (vendedores.Count == 0 && !incluirInativos)
-                return NotFound("Lista de vendedores vazia.");
+            var consulta = _db.Vendedores
+                .AsNoTracking()
+                .Where(v => incluirInativos || v.Situacao == "Ativo");
+            if (pagina.HasValue || tamanhoPagina.HasValue)
+            {
+                var paginaAtual = Math.Max(pagina ?? 1, 1);
+                var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
+                consulta = consulta
+                    .Skip((paginaAtual - 1) * tamanhoAtual)
+                    .Take(tamanhoAtual);
+            }
+            var vendedores = await consulta.ToListAsync();
 
             return Ok(vendedores);
         }
@@ -56,6 +64,7 @@ namespace WebApi.Controllers.v1
 
 
         [HttpPost]
+        [Authorize(Roles = "Administrador")]
         public async Task<IActionResult> Add(Vendedor vendedor)
         {
             _logger.LogInformation("Adicionando vendedor.");
@@ -77,6 +86,7 @@ namespace WebApi.Controllers.v1
         }
 
         [HttpPut]
+        [Authorize(Roles = "Administrador")]
         public async Task<IActionResult> Update(Vendedor vendedor, [FromQuery] bool preservarSituacao = false)
         {
             _logger.LogInformation("Atualizando vendedor {VendedorId}.", vendedor?.Id);
@@ -111,6 +121,7 @@ namespace WebApi.Controllers.v1
 
 
         [HttpPatch("{id:long}/status")]
+        [Authorize(Roles = "Administrador")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -123,7 +134,7 @@ namespace WebApi.Controllers.v1
                 [id],
                 cancellationToken);
             if (vendedor == null)
-                return NotFound();
+                return NotFound(new { message = "Vendedor inexistente." });
 
             if (!request.Ativo.HasValue)
                 return BadRequest("O campo 'ativo' é obrigatório.");
@@ -148,10 +159,11 @@ namespace WebApi.Controllers.v1
         }
 
         [HttpDelete]
+        [Authorize(Roles = "Administrador")]
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {
-            _logger.LogInformation("Inativando vendedor {VendedorId}.", id);
+            _logger.LogInformation("Registrando exclusão lógica do vendedor {VendedorId}.", id);
 
             var vendedor = await _db.Vendedores.FindAsync(id);
 
@@ -163,7 +175,7 @@ namespace WebApi.Controllers.v1
             _db.Vendedores.Update(vendedor);
             await _db.SaveChangesAsync();
 
-            _logger.LogInformation("Vendedor {VendedorId} inativado.", id);
+            _logger.LogInformation("Exclusão lógica do vendedor {VendedorId} registrada.", id);
             return Ok();
         }
 

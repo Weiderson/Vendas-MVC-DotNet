@@ -257,11 +257,16 @@
                         });
                         if (selectedId) {
                             select.val(String(selectedId));
+                            if (!select.val()) {
+                                $('#vendaSaveButton').prop('disabled', true);
+                                showModalError('#vendaError', 'Não é possível editar uma venda de vendedor inativo ou indisponível.');
+                            }
                         }
                     });
             }
 
             function openCreateModal() {
+                $('#vendaSaveButton').prop('disabled', false);
                 $('#ModalVendaTitulo span').text('Nova venda');
                 $('#ModalVendaTitulo i').removeClass('fa-pencil').addClass('fa-plus');
                 $('#vendaId').val('');
@@ -281,6 +286,7 @@
 
             table.on('click', 'button[data-sale-action="edit"]', function () {
                 const button = $(this);
+                $('#vendaSaveButton').prop('disabled', false);
                 $('#ModalVendaTitulo span').text('Editar venda');
                 $('#ModalVendaTitulo i').removeClass('fa-plus').addClass('fa-pencil');
                 $('#vendaId').val(button.data('sale-id'));

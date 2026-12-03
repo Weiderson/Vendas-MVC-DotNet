@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Swashbuckle.AspNetCore.Annotations;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
 
@@ -12,7 +11,6 @@ namespace WebApi.Controllers.v2
     [ApiController]
     [Route("api/v{version:apiVersion}/vendedor")]
     [ApiVersion("2.0")]
-    [SwaggerResponse(200, "OK", typeof(Vendedor))]
     public class VendedorController : ControllerBase
     {
         private readonly Context _db;
@@ -25,6 +23,7 @@ namespace WebApi.Controllers.v2
         }
 
         [HttpGet]
+        [ProducesResponseType(typeof(IEnumerable<Vendedor>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Get()
         {
             _logger.LogInformation("Buscando vendedores ativos.");
@@ -33,9 +32,6 @@ namespace WebApi.Controllers.v2
                 .Where(v => v.Situacao == "Ativo")
                 .ToListAsync();
 
-            if (vendedores.Count == 0)
-                return NotFound("Lista de vendedores vazia.");
-
             _logger.LogInformation("Retornando {QuantidadeVendedores} vendedores.", vendedores.Count);
             return Ok(vendedores);
         }
@@ -43,6 +39,8 @@ namespace WebApi.Controllers.v2
 
         [HttpGet]
         [Route("{id}")]
+        [ProducesResponseType(typeof(Vendedor), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Get(long id)
         {
             _logger.LogInformation("Buscando vendedor {VendedorId}.", id);
@@ -57,7 +55,11 @@ namespace WebApi.Controllers.v2
 
 
         [HttpDelete]
+        [Authorize(Roles = "Administrador")]
         [Route("{id}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Delete(long id)
         {
             _logger.LogInformation("Excluindo fisicamente o vendedor {VendedorId}.", id);

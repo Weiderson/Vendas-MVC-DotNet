@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Guia sobre Schemas do Swagger, Request/Response, ProblemDetails, entidades de domínio e o papel dos DTOs na WebApi.">
+  <title>Schemas do Swagger, Contratos e DTOs — WebApi</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #f5f7fb;
+      --surface: #fff;
+      --text: #172033;
+      --muted: #536176;
+      --border: #d7deea;
+      --accent: #3f3772;
+      --accent-soft: #eeecf7;
+      --code: #eef2f8;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #111722;
+        --surface: #192230;
+        --text: #e7edf6;
+        --muted: #a7b3c5;
+        --border: #344154;
+        --accent: #c1b6ff;
+        --accent-soft: #29263d;
+        --code: #202c3c;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: clamp(18px, 4vw, 48px);
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    main { max-width: 960px; margin: 0 auto; }
+    h1 { margin: 8px 0 12px; font-size: clamp(2rem, 4vw, 2.7rem); line-height: 1.2; }
+    h2 { margin: 0 0 12px; font-size: 1.35rem; }
+    h3 { margin: 18px 0 8px; font-size: 1.08rem; }
+    p { margin: 8px 0; }
+    a { color: var(--accent); }
+    code, pre { font-family: Consolas, "Courier New", monospace; }
+    code {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--code);
+      font-size: 0.92em;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      margin: 12px 0 0;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--code);
+      overflow-x: auto;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+    pre code { padding: 0; background: transparent; }
+    li + li { margin-top: 6px; }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .intro { max-width: 820px; color: var(--muted); font-size: 1.06rem; }
+
+    .section {
+      margin-top: 20px;
+      padding: clamp(16px, 2.5vw, 24px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+
+    .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--accent-soft); }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Documentação da API (OpenAPI / Swagger)</p>
+    <h1>Schemas, Contratos (Request/Response) e DTOs</h1>
+    <p class="intro">
+      Explicação prática sobre como funcionam os modelos exibidos na seção <strong>Schemas</strong> do Swagger,
+      o papel de <code>ApiTokenResponse</code>, <code>ProblemDetails</code>, entidades de domínio e o objetivo dos DTOs na <strong>WebApi</strong>.
+    </p>
+
+    <section class="section callout">
+      <h2>1. O que é <code>ApiTokenResponse</code> e por que aparece em Schemas?</h2>
+      <p>
+        <code>ApiTokenResponse</code> (em <code>WebApi/Contracts/ApiLoginModels.cs</code>) não é um endpoint da API, e sim o
+        <strong>tipo de retorno (DTO de saída)</strong> do método <code>Login</code> em
+        <code>WebApi/Controllers/v1/AuthController.cs</code> (<code>POST /api/v1/auth/login</code>).
+      </p>
+      <p>
+        Na assinatura do controller, ele aparece como <code>Task&lt;ActionResult&lt;ApiTokenResponse&gt;&gt;</code> e
+        <code>[ProducesResponseType(typeof(ApiTokenResponse), StatusCodes.Status200OK)]</code>.
+      </p>
+      <pre><code>{
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "token_type": "Bearer",
+  "expires_in": 900
+}</code></pre>
+      <ul>
+        <li><strong><code>access_token</code>:</strong> token JWT assinado usado no cabeçalho <code>Authorization: Bearer &lt;token&gt;</code>.</li>
+        <li><strong><code>token_type</code>:</strong> tipo da autenticação (sempre <code>"Bearer"</code>).</li>
+        <li><strong><code>expires_in</code>:</strong> validade do token em segundos (<code>900</code> = 15 minutos).</li>
+      </ul>
+      <p>
+        Ele aparece em <strong>Schemas</strong> porque o Swagger (Swashbuckle) lê todos os tipos usados na entrada
+        (<code>[FromBody]</code>) e na saída (<code>ActionResult&lt;T&gt;</code> / <code>[ProducesResponseType]</code>) dos controllers
+        para montar o dicionário de modelos JSON da API. O nome exibido vem de <code>CustomSchemaIds</code> em
+        <code>WebApi/Program.cs</code>, que usa <code>[DisplayName]</code> (quando definido) ou o nome da classe.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>2. Por que usar sufixos <code>Request</code> e <code>Response</code>?</h2>
+      <p>
+        Os sufixos não são obrigatórios no C# nem no Swagger, mas são uma convenção para deixar explícita a direção
+        dos dados e evitar conflitos de nomes no mesmo fluxo:
+      </p>
+      <ul>
+        <li><strong><code>Request</code>:</strong> dados que <strong>entram</strong> na API (ex.: <code>ApiLoginRequest</code> com e-mail e senha).</li>
+        <li><strong><code>Response</code>:</strong> dados que <strong>saem</strong> da API (ex.: <code>ApiTokenResponse</code> com o token JWT).</li>
+      </ul>
+      <p>
+        Se preferir nomes sem esses sufixos, basta garantir que entrada e saída continuem com nomes distintos
+        (porque o Swagger exige nomes únicos em <code>CustomSchemaIds</code>). Também é possível mudar apenas o nome
+        exibido no Swagger usando o atributo <code>[DisplayName("...")]</code> na classe.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>3. O que é <code>ProblemDetails</code>?</h2>
+      <p>
+        <code>ProblemDetails</code> não é uma classe criada manualmente no projeto — ela é nativa do
+        <strong>ASP.NET Core</strong> (<code>Microsoft.AspNetCore.Mvc.ProblemDetails</code>) e segue o padrão HTTP
+        <strong>RFC 7807 / RFC 9457</strong> para respostas de erro.
+      </p>
+      <p>
+        Ela aparece em <strong>Schemas</strong> porque <code>WebApi/Program.cs</code> registra
+        <code>AddProblemDetails()</code> e <code>UseExceptionHandler()</code>, e os controllers com
+        <code>[ApiController]</code> retornam erros padronizados (<code>400</code>, <code>401</code>, <code>404</code>,
+        <code>502</code>, <code>503</code>) via <code>Problem(...)</code>:
+      </p>
+      <pre><code>{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+  "title": "The authentication service is unavailable.",
+  "status": 503,
+  "detail": "...",
+  "instance": "/api/v1/auth/login"
+}</code></pre>
+    </section>
+
+    <section class="section">
+      <h2>4. Entidades de Domínio vs. Contratos e ViewModels</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Grupo</th>
+              <th>Exemplos no projeto</th>
+              <th>Pasta</th>
+              <th>Por que tem ou não sufixo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Entidades de domínio</strong></td>
+              <td><code>Projecao</code>, <code>Venda</code>, <code>Vendedor</code></td>
+              <td><code>WebApi/Domain/Model/</code></td>
+              <td>Representam tabelas do banco de dados e são usadas diretamente nos endpoints CRUD; não precisam de sufixo.</td>
+            </tr>
+            <tr>
+              <td><strong>Contratos / DTOs</strong></td>
+              <td><code>ApiLoginRequest</code>, <code>ApiTokenResponse</code>, <code>VendedorStatusRequest</code></td>
+              <td><code>WebApi/Contracts/</code></td>
+              <td>Não são tabelas do banco; modelam entradas e saídas pontuais de operações específicas.</td>
+            </tr>
+            <tr>
+              <td><strong>ViewModels</strong></td>
+              <td><code>VendaVM</code>, <code>FotoVM</code></td>
+              <td><code>WebApi/Application/ViewModel/</code></td>
+              <td>Usam o sufixo <code>VM</code> por combinarem ou adaptarem dados para consulta/upload.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>5. Objetivo Principal dos DTOs</h2>
+      <p>
+        Um <strong>DTO</strong> (<em>Data Transfer Object</em>) serve para separar o contrato da API das entidades do
+        banco de dados, transportando apenas os dados necessários para cada operação:
+      </p>
+      <ul>
+        <li><strong>Segurança (entrada e saída):</strong> evita <em>over-posting</em> (ex.: <code>VendedorStatusRequest</code> aceita apenas <code>ativo</code>, impedindo alterar <code>Id</code> ou <code>DtInclusao</code>) e evita expor colunas internas na resposta.</li>
+        <li><strong>Desacoplamento:</strong> permite alterar tabelas e colunas internas sem quebrar automaticamente o JSON consumido pelos clientes.</li>
+        <li><strong>Formato sob medida:</strong> possibilita combinar campos de várias tabelas (como <code>VendaVM</code>, que une <code>Venda</code> + <code>VendedorNome</code>) ou modelar fluxos sem tabela própria (como login e token).</li>
+        <li><strong>Validação e documentação mais limpas:</strong> concentra apenas as regras e anotações (<code>[Required]</code>, <code>[EmailAddress]</code>) daquela rota específica no Swagger.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

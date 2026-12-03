@@ -30,7 +30,7 @@ public static class DatabaseSeeder
                 Relacionamento = "Cliente",
                 Situacao = "Ativo",
                 Email = "ana.costa@example.com",
-                DtInclusao = new DateTime(DateTime.Today.Year, 1, 1)
+                DtInclusao = new DateTime(HoraBrasil.Hoje.Year, 1, 1)
             },
             new Vendedor
             {
@@ -92,36 +92,74 @@ public static class DatabaseSeeder
             throw new InvalidOperationException("Não foi possível gerar os IDs dos vendedores de demonstração.");
         }
 
-        var ano = DateTime.Today.Year;
-        var vendas = new[]
+        var vendas = new List<Venda>();
+        var meses = new[] { 1, 3, 5, 7, 10 };
+        var metas = new Dictionary<int, decimal>
         {
-            new Venda { VendedorId = vendedores[0].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 25000m, DtInclusao = new DateTime(ano, 1, 15) },
-            new Venda { VendedorId = vendedores[0].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 22000m, DtInclusao = new DateTime(ano, 4, 15) },
-            new Venda { VendedorId = vendedores[0].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 30000m, DtInclusao = new DateTime(ano, 8, 15) },
-            new Venda { VendedorId = vendedores[1].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 18000m, DtInclusao = new DateTime(ano, 1, 20) },
-            new Venda { VendedorId = vendedores[1].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 14000m, DtInclusao = new DateTime(ano, 4, 20) },
-            new Venda { VendedorId = vendedores[1].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 20000m, DtInclusao = new DateTime(ano, 8, 20) },
-            new Venda { VendedorId = vendedores[2].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 32000m, DtInclusao = new DateTime(ano, 1, 25) },
-            new Venda { VendedorId = vendedores[2].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 35000m, DtInclusao = new DateTime(ano, 4, 25) },
-            new Venda { VendedorId = vendedores[2].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 28000m, DtInclusao = new DateTime(ano, 8, 25) },
-            new Venda { VendedorId = vendedores[3].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 15000m, DtInclusao = new DateTime(ano, 1, 10) },
-            new Venda { VendedorId = vendedores[3].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 18000m, DtInclusao = new DateTime(ano, 4, 10) },
-            new Venda { VendedorId = vendedores[3].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 22000m, DtInclusao = new DateTime(ano, 8, 10) },
-            new Venda { VendedorId = vendedores[4].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 16000m, DtInclusao = new DateTime(ano, 1, 5) },
-            new Venda { VendedorId = vendedores[4].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 16000m, DtInclusao = new DateTime(ano, 4, 5) },
-            new Venda { VendedorId = vendedores[4].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 16000m, DtInclusao = new DateTime(ano, 8, 5) },
-            new Venda { VendedorId = vendedores[5].Id!.Value, Descricao = "Venda de demonstração - janeiro", Valor = 27000m, DtInclusao = new DateTime(ano, 1, 8) },
-            new Venda { VendedorId = vendedores[5].Id!.Value, Descricao = "Venda de demonstração - abril", Valor = 19000m, DtInclusao = new DateTime(ano, 4, 8) },
-            new Venda { VendedorId = vendedores[5].Id!.Value, Descricao = "Venda de demonstração - agosto", Valor = 32000m, DtInclusao = new DateTime(ano, 8, 8) }
+            [2025] = 4_000_000m,
+            [2026] = 4_300_000m
         };
+        var percentualMetaIndividual = new Dictionary<int, decimal>
+        {
+            [2025] = 0.87m,
+            [2026] = 0.92m
+        };
+        var pesos = new[] { 0.18m, 0.22m, 0.16m, 0.24m, 0.20m };
+
+        foreach (var vendedor in vendedores)
+        {
+            var indiceVendedor = Array.IndexOf(vendedores, vendedor);
+
+            foreach (var (ano, meta) in metas)
+            {
+                var metaIndividual = Math.Floor(meta / vendedores.Length);
+                var alvo = Math.Round(
+                    metaIndividual * percentualMetaIndividual[ano],
+                    0,
+                    MidpointRounding.AwayFromZero);
+                var valoresAno = new decimal[5];
+                var acumulado = 0m;
+
+                for (var indice = 0; indice < 5; indice++)
+                {
+                    var peso = pesos[indice];
+                    var valor = indice == 4
+                        ? alvo - acumulado
+                        : Math.Round(alvo * peso, 0, MidpointRounding.AwayFromZero);
+                    valoresAno[indice] = valor;
+                    acumulado += valor;
+                }
+
+                for (var indice = 0; indice < 5; indice++)
+                {
+                    vendas.Add(new Venda
+                    {
+                        VendedorId = vendedor.Id!.Value,
+                        Descricao = $"Venda de demonstração {ano} - mês {meses[indice % meses.Length]:00}",
+                        Valor = valoresAno[indice],
+                        DtInclusao = new DateTime(
+                            ano,
+                            meses[indice % meses.Length],
+                            10 + indiceVendedor)
+                    });
+                }
+            }
+        }
 
         context.Vendas.AddRange(vendas);
-        context.Projecoes.Add(new Projecao
-        {
-            Ano = ano.ToString(),
-            Valor = 350000,
-            DtInclusao = DateTime.UtcNow
-        });
+        context.Projecoes.AddRange(
+            new Projecao
+            {
+                Ano = "2025",
+                Valor = 4_000_000,
+                DtInclusao = DateTime.UtcNow
+            },
+            new Projecao
+            {
+                Ano = "2026",
+                Valor = 4_300_000,
+                DtInclusao = DateTime.UtcNow
+            });
 
         SeedMissingDemoPhotos(context);
         context.SaveChanges();

@@ -84,6 +84,7 @@ public sealed class VendaApiService : IVendaApiService
         foreach (var venda in vendas)
         {
             venda.ValorCurrency = venda.Valor.ToString("C0", cultura);
+            venda.DtInclusao = HoraBrasil.Converter(venda.DtInclusao);
             venda.DtInclusaoStr = venda.DtInclusao.ToString("dd/MM/yyyy", cultura);
         }
 

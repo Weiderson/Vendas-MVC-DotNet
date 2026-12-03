@@ -26,12 +26,26 @@ public static class SqliteMigrationBootstrapper
         try
         {
             var appliedMigrations = context.Database.GetAppliedMigrations().ToArray();
+            var existingTables = ReadBusinessTableNames(context.Database.GetDbConnection());
+            if (appliedMigrations.Length == 0 && existingTables.Count > 0)
+                ValidateExistingSchema(context.Database.GetDbConnection(), existingTables);
+
+            if (existingTables.Contains("Projecoes")
+                && !appliedMigrations.Contains("20261202193000_UniqueProjecaoAno"))
+            {
+                using var command = context.Database.GetDbConnection().CreateCommand();
+                command.CommandText = """
+                    SELECT 1 FROM "Projecoes"
+                    GROUP BY "Ano" HAVING COUNT(*) > 1 LIMIT 1;
+                    """;
+                if (command.ExecuteScalar() != null)
+                    throw new InvalidOperationException(
+                        "Há metas duplicadas por ano. Faça um backup e revise as duplicatas antes de iniciar a API.");
+            }
             if (appliedMigrations.Length == 0)
             {
-                var existingTables = ReadBusinessTableNames(context.Database.GetDbConnection());
                 if (existingTables.Count > 0)
                 {
-                    ValidateExistingSchema(context.Database.GetDbConnection(), existingTables);
                     BaselineExistingDatabase(context, migrations[0]);
                 }
             }
@@ -53,9 +67,9 @@ public static class SqliteMigrationBootstrapper
             $"""
             UPDATE "Vendedores"
             SET "Situacao" = 'Ativo',
-                "DtExclusao" = NULL,
                 "DtAlteracao" = {utcNow}
-            WHERE LOWER(TRIM("Situacao")) = 'ativo';
+            WHERE LOWER(TRIM("Situacao")) = 'ativo'
+              AND "Situacao" != 'Ativo';
             """);
 
         context.Database.ExecuteSqlInterpolated(
@@ -67,7 +81,8 @@ public static class SqliteMigrationBootstrapper
                     ELSE "DtExclusao"
                 END,
                 "DtAlteracao" = {utcNow}
-            WHERE LOWER(TRIM("Situacao")) = 'inativo';
+            WHERE LOWER(TRIM("Situacao")) = 'inativo'
+              AND ("Situacao" != 'Inativo' OR "DtExclusao" IS NULL);
             """);
     }
 

@@ -29,7 +29,7 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
             .OrderByDescending(vendaAno => vendaAno)
             .ToListAsync(cancellationToken);
 
-        var anoAtual = DateTime.UtcNow.Year;
+        var anoAtual = HoraBrasil.Hoje.Year;
         var anoSelecionado = anoSolicitado.HasValue
             ? anoSolicitado.Value
             : (anosComVendas.Contains(anoAtual)

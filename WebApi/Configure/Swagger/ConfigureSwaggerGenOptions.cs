@@ -30,7 +30,7 @@ namespace WebApi.Configure.Swagger
 
             if (description.IsDeprecated)
             {
-                info.Description += " (deprecated)";
+                info.Description += " (descontinuada)";
             }
 
             return info;

@@ -66,6 +66,14 @@ namespace WebApp.Controllers
             if (vendedor == null)
                 return NotFound();
 
+            if (vendedor.DtInclusao.Kind != DateTimeKind.Unspecified)
+                vendedor.DtInclusao = HoraBrasil.Converter(vendedor.DtInclusao);
+            if (vendedor.DtExclusao.HasValue)
+            {
+                var exclusao = vendedor.DtExclusao.Value;
+                vendedor.DtExclusao = HoraBrasil.Converter(exclusao);
+            }
+
             if (!vendedor.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase)
                 && !vendedor.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase))
             {
@@ -101,6 +109,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = PerfisAcesso.Administrador)]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(long id, bool incluirInativos = false, int? ano = null)
         {
@@ -108,6 +117,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = PerfisAcesso.Administrador)]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Reactivate(long id, bool incluirInativos = false, int? ano = null)
         {

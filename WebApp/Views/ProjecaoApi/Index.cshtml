@@ -99,7 +99,7 @@
         $(function () {
             const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalProjecao'));
             const token = document.querySelector('#projecaoToken input[name="__RequestVerificationToken"]').value;
-            const selectedYear = @(anoSelecionado?.ToString(CultureInfo.InvariantCulture) ?? "null");
+            const selectedYear = @(User.IsInRole("Administrador") ? anoSelecionado?.ToString(CultureInfo.InvariantCulture) ?? "null" : "null");
             let editing = false;
             let noticeTimeout;
 
@@ -130,7 +130,7 @@
                 },
                 columnDefs: [
                     { targets: [0, 1], className: 'dt-left' },
-                    { targets: 2, orderable: false, className: 'dt-center' }
+                    { targets: 2, orderable: false, className: 'dt-center projection-actions', width: '5rem' }
                 ],
                 order: [[0, 'desc']],
                 language: { url: '@Url.Content("~/script/datatable/pt-BR.json")' },
@@ -193,7 +193,7 @@
                 event.preventDefault();
                 const ano = Number($('#projecaoAno').val());
                 const valor = Number($('#projecaoValor').val());
-                const invalidYear = !Number.isInteger(ano) || ano < (editing ? 1 : 1000) || ano > 9998;
+                const invalidYear = !Number.isInteger(ano) || ano < 1000 || ano > 9998;
                 const invalidValue = !Number.isSafeInteger(valor) || valor <= 0 || valor > 2147483647;
                 if (invalidYear || invalidValue) {
                     const input = $(invalidYear ? '#projecaoAno' : '#projecaoValor');

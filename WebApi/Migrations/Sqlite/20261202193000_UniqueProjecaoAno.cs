@@ -12,16 +12,6 @@ public partial class UniqueProjecaoAno : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.Sql(
-            """
-            DELETE FROM "Projecoes"
-            WHERE rowid NOT IN (
-                SELECT MIN(rowid)
-                FROM "Projecoes"
-                GROUP BY "Ano"
-            );
-            """);
-
         migrationBuilder.CreateIndex(
             name: "IX_Projecoes_Ano",
             table: "Projecoes",

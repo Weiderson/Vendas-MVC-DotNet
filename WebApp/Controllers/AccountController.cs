@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using System.Net.Mail;
 using System.Text;
 using WebApp.Models;
@@ -15,21 +16,31 @@ namespace WebApp.Controllers
         private readonly UserManager<Users> userManager;
         private readonly IAccountEmailSender accountEmailSender;
         private readonly ILogger<AccountController> logger;
+        private readonly Data.UserContext userContext;
 
         public AccountController(
             SignInManager<Users> signInManager,
             UserManager<Users> userManager,
             IAccountEmailSender accountEmailSender,
-            ILogger<AccountController> logger)
+            ILogger<AccountController> logger,
+            Data.UserContext userContext)
         {
             this.signInManager = signInManager;
             this.userManager = userManager;
             this.accountEmailSender = accountEmailSender;
             this.logger = logger;
+            this.userContext = userContext;
         }
 
         public IActionResult Login()
         { return View(); }
+
+        [HttpGet]
+        public IActionResult AcessoNegado()
+        {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            return View();
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -86,10 +97,20 @@ namespace WebApp.Controllers
                 {
                     Users users = new Users { FullName = model.Name, Email = model.Email, UserName = model.Email };
 
+                    await using var transaction = await userContext.Database.BeginTransactionAsync();
                     var result = await userManager.CreateAsync(users, model.Password);
 
                     if (result.Succeeded)
                     {
+                        var roleResult = await userManager.AddToRoleAsync(users, PerfisAcesso.Consulta);
+                        if (!roleResult.Succeeded)
+                        {
+                            logger.LogError("Não foi possível atribuir o perfil de consulta à nova conta: {Errors}",
+                                string.Join(", ", roleResult.Errors.Select(error => error.Code)));
+                            ModelState.AddModelError(string.Empty, "Não foi possível criar a conta. Tente novamente.");
+                            return View(model);
+                        }
+                        await transaction.CommitAsync();
                         var emailSent = await TrySendConfirmationEmailAsync(users);
                         TempData["StatusMessage"] = emailSent
                             ? "Cadastro criado. Use o link de confirmação para liberar o acesso. Em Development sem SMTP, consulte os logs do WebApp."

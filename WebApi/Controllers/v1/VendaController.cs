@@ -6,6 +6,7 @@ using System.Globalization;
 using WebApi.Application.ViewModel;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
+using WebApi.Infrastructure;
 
 namespace WebApi.Controllers.v1
 {
@@ -25,14 +26,15 @@ namespace WebApi.Controllers.v1
         }
 
         [HttpGet]
-        public async Task<IActionResult> Get()
+        public async Task<IActionResult> Get(
+            [FromQuery] int? pagina = null,
+            [FromQuery] int? tamanhoPagina = null)
         {
             _logger.LogInformation("Buscando vendas.");
-
-            var vendas = await (from v in _db.Vendas
-                                join vendedor in _db.Vendedores on v.VendedorId equals vendedor.Id
-                                where vendedor.Situacao == "Ativo" && v.DtExclusao == null
-                                select new VendaVM
+            var consulta = from v in _db.Vendas
+                           join vendedor in _db.Vendedores on v.VendedorId equals vendedor.Id
+                           where v.DtExclusao == null
+                           select new VendaVM
                                 {
                                     Id = v.Id,
                                     Descricao = v.Descricao,
@@ -42,10 +44,16 @@ namespace WebApi.Controllers.v1
                                     DtInclusao = v.DtInclusao,
                                     DtAlteracao = v.DtAlteracao,
                                     DtExclusao = v.DtExclusao
-                                }).ToListAsync();
-
-            if (vendas.Count == 0)
-                return NotFound("Lista de vendas vazia.");
+                                };
+            if (pagina.HasValue || tamanhoPagina.HasValue)
+            {
+                var paginaAtual = Math.Max(pagina ?? 1, 1);
+                var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
+                consulta = consulta
+                    .Skip((paginaAtual - 1) * tamanhoAtual)
+                    .Take(tamanhoAtual);
+            }
+            var vendas = await consulta.AsNoTracking().ToListAsync();
 
             _logger.LogInformation("Retornando {QuantidadeVendas} vendas.", vendas.Count);
             return Ok(vendas);
@@ -70,6 +78,7 @@ namespace WebApi.Controllers.v1
 
 
         [HttpPost]
+        [Authorize(Roles = "Administrador")]
         public async Task<IActionResult> Add(Venda venda)
         {
             _logger.LogInformation("Adicionando venda.");
@@ -96,6 +105,7 @@ namespace WebApi.Controllers.v1
             venda.DtExclusao = null;
             if (venda.DtInclusao == default)
                 venda.DtInclusao = DateTime.UtcNow;
+            venda.DtInclusao = HoraBrasil.ParaDataComercial(venda.DtInclusao);
 
             await _db.Vendas.AddAsync(venda);
             await _db.SaveChangesAsync();
@@ -105,6 +115,7 @@ namespace WebApi.Controllers.v1
         }
 
         [HttpPut]
+        [Authorize(Roles = "Administrador")]
         public async Task<IActionResult> Update(Venda venda)
         {
             _logger.LogInformation("Atualizando venda {VendaId}.", venda?.Id);
@@ -120,6 +131,12 @@ namespace WebApi.Controllers.v1
             if (vendaAtual.DtExclusao.HasValue)
                 return NotFound("Venda inexistente.");
 
+            var vendedorAtual = await _db.Vendedores.FindAsync(vendaAtual.VendedorId);
+            if (vendedorAtual == null)
+                return NotFound("Vendedor relacionado à venda não encontrado.");
+            if (!vendedorAtual.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
+                return BadRequest("Não é possível editar uma venda de vendedor inativo.");
+
             var vendedor = await _db.Vendedores.FindAsync(venda.VendedorId);
             if (vendedor == null)
                 return NotFound("Vendedor relacionado à venda não encontrado.");
@@ -134,7 +151,7 @@ namespace WebApi.Controllers.v1
             vendaAtual.Descricao = venda.Descricao;
             vendaAtual.VendedorId = venda.VendedorId;
             if (venda.DtInclusao != default)
-                vendaAtual.DtInclusao = venda.DtInclusao;
+                vendaAtual.DtInclusao = HoraBrasil.ParaDataComercial(venda.DtInclusao);
             vendaAtual.DtAlteracao = DateTime.UtcNow;
 
             _db.Vendas.Update(vendaAtual);
@@ -146,6 +163,7 @@ namespace WebApi.Controllers.v1
 
 
         [HttpDelete]
+        [Authorize(Roles = "Administrador")]
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {
@@ -169,8 +187,8 @@ namespace WebApi.Controllers.v1
 
         private static bool IsFutureSaleDate(DateTime date)
         {
-            var localDate = date.Kind == DateTimeKind.Utc ? date.ToLocalTime() : date;
-            return localDate.Date > DateTime.Today;
+            var data = HoraBrasil.ParaDataComercial(date);
+            return data.Date > HoraBrasil.Hoje;
         }
 
     }

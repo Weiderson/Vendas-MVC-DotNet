@@ -446,8 +446,14 @@ table.table.table-bordered {
 }
 
 #minhaTabela,
-#projecoesTabela {
+#projecoesTabela,
+#usuariosTabela {
     border: none;
+}
+
+table.dataTable.sales-table,
+table.dataTable#projecoesTabela {
+    empty-cells: show;
 }
 
     #minhaTabela th,
@@ -852,6 +858,9 @@ code {
 
 .alert {
     position: relative;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
     height: auto !important;
     padding: 0.6rem 2.75rem;
     border-radius: 0.75rem;
@@ -887,19 +896,12 @@ code {
     position: relative;
     display: flex;
     width: 100%;
-    min-height: 2.6rem;
-    height: auto !important;
     align-items: center;
     justify-content: center;
     margin: 0;
-    padding: 0.45rem 2.5rem;
     color: #24205f;
-    font-weight: 500;
-    font-size: 1rem;
-    line-height: 1.4;
     background-color: rgba(255, 255, 255, 0.5);
     border: 1px solid rgba(63, 55, 114, 0.12);
-    border-radius: 0.75rem;
 }
 
 .connection-status-content {
@@ -1130,13 +1132,17 @@ code {
     }
 }
 
-.home-status {
+.home-profile-status {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     gap: 0.5rem;
     width: 100%;
     max-width: 900px;
     margin: 1.25rem auto 0;
+}
+
+.home-profile-status .alert {
+    margin: 0;
 }
 
 .about-section.home-section {
@@ -1254,10 +1260,6 @@ code {
 }
 
 @media (max-width: 767.98px) {
-    .home-status {
-        grid-template-columns: 1fr;
-    }
-
     @media (max-width: 380px) {
         .home-card {
             padding: 1.5rem 1rem;

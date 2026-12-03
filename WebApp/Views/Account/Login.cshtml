@@ -13,15 +13,17 @@
     <div class="card account-card box2 warning mx-auto text-center">
 
         <div class="panel-heading">
-            <div class="account-icon" aria-hidden="true">
-                <i class="fa-solid fa-right-to-bracket"></i>
+            <div class="account-heading" role="heading" aria-level="1">
+                <div class="account-icon" aria-hidden="true">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                </div>
+                <span class="account-heading-title">Entrar</span>
             </div>
         </div>
 
         <hr class="config1" />
 
         <div class="panel-body">
-            <h1 class="h4 itemLogin">Entrar</h1>
             @if (TempData["StatusMessage"] is string statusMessage)
             {
                 <div class="alert alert-info account-status-message" role="status">@statusMessage</div>

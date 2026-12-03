@@ -25,14 +25,21 @@ namespace WebApi.Controllers.v1
         }
 
         [HttpGet]
-        public async Task<IActionResult> Get()
+        public async Task<IActionResult> Get(
+            [FromQuery] int? pagina = null,
+            [FromQuery] int? tamanhoPagina = null)
         {
             _logger.LogInformation("Buscando projeções.");
-
-            var projecoes = await _db.Projecoes.ToListAsync();
-
-            if (projecoes.Count == 0)
-                return NotFound("Lista de projeções vazia.");
+            var consulta = _db.Projecoes.AsNoTracking();
+            if (pagina.HasValue || tamanhoPagina.HasValue)
+            {
+                var paginaAtual = Math.Max(pagina ?? 1, 1);
+                var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
+                consulta = consulta
+                    .Skip((paginaAtual - 1) * tamanhoAtual)
+                    .Take(tamanhoAtual);
+            }
+            var projecoes = await consulta.ToListAsync();
 
             _logger.LogInformation("Retornando {QuantidadeProjecoes} projeções.", projecoes.Count);
             return Ok(projecoes);
@@ -56,7 +63,7 @@ namespace WebApi.Controllers.v1
         [HttpGet("ano/{ano:int}")]
         public async Task<IActionResult> GetByYear(int ano, CancellationToken cancellationToken)
         {
-            if (ano is < 1 or > 9998)
+            if (ano is < 1000 or > 9998)
                 return BadRequest("Ano inválido.");
 
             var anoTexto = ano.ToString(CultureInfo.InvariantCulture);
@@ -67,10 +74,11 @@ namespace WebApi.Controllers.v1
         }
 
         [HttpPut("ano/{ano:int}")]
+        [Authorize(Roles = "Administrador")]
         public async Task<IActionResult> SaveByYear(
             int ano, [FromBody] MetaAnualRequest request, CancellationToken cancellationToken)
         {
-            if (ano is < 1 or > 9998 || request.Valor is <= 0 or > int.MaxValue)
+            if (ano is < 1000 or > 9998 || request.Valor is <= 0 or > int.MaxValue)
                 return BadRequest("Informe um ano válido e uma meta inteira entre 1 e 2.147.483.647.");
 
             var anoTexto = ano.ToString(CultureInfo.InvariantCulture);
@@ -96,6 +104,7 @@ namespace WebApi.Controllers.v1
 
 
         [HttpPost]
+        [Authorize(Roles = "Administrador")]
         public async Task<IActionResult> Add(Projecao projecao)
         {
             _logger.LogInformation("Adicionando projeção.");
@@ -103,11 +112,8 @@ namespace WebApi.Controllers.v1
             if (projecao == null)
                 return BadRequest("Projeção não pode ser nula.");
 
-            if (projecao.Valor <= 0)
-                return BadRequest("O valor da projeção deve ser maior que zero.");
-
-            if (projecao.Ano.Length != 4)
-                return BadRequest("O ano deve possuir quatro algarismos.");
+            if (!AnoValido(projecao.Ano) || projecao.Valor is <= 0 or > int.MaxValue)
+                return BadRequest("Informe um ano entre 1000 e 9998 e uma meta inteira entre 1 e 2.147.483.647.");
 
             var projecaoExistente = await _db.Projecoes
                 .FirstOrDefaultAsync(p => p.Ano == projecao.Ano);
@@ -132,6 +138,7 @@ namespace WebApi.Controllers.v1
         }
 
         [HttpPut]
+        [Authorize(Roles = "Administrador")]
         public async Task<IActionResult> Update(Projecao projecao)
         {
             _logger.LogInformation("Atualizando projeção {ProjecaoId}.", projecao?.Id);
@@ -139,8 +146,8 @@ namespace WebApi.Controllers.v1
             if (projecao == null)
                 return BadRequest("Projeção não pode ser nula.");
 
-            if (projecao.Ano.Length != 4)
-                return BadRequest("O ano deve possuir quatro algarismos.");
+            if (!AnoValido(projecao.Ano) || projecao.Valor is <= 0 or > int.MaxValue)
+                return BadRequest("Informe um ano entre 1000 e 9998 e uma meta inteira entre 1 e 2.147.483.647.");
 
             var projecaoAtual = await _db.Projecoes.FindAsync(projecao.Id);
             if (projecaoAtual == null)
@@ -151,14 +158,28 @@ namespace WebApi.Controllers.v1
             projecaoAtual.DtAlteracao = DateTime.UtcNow;
 
             _db.Projecoes.Update(projecaoAtual);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
+            {
+                _logger.LogWarning(ex, "Conflito ao atualizar a projeção do ano {Ano}.", projecao.Ano);
+                return Conflict("Já existe uma projeção para este ano.");
+            }
 
             _logger.LogInformation("Projeção {ProjecaoId} atualizada.", projecao.Id);
             return Ok();
         }
 
+        private static bool AnoValido(string? ano) =>
+            ano is { Length: 4 }
+            && int.TryParse(ano, NumberStyles.None, CultureInfo.InvariantCulture, out var numero)
+            && numero is >= 1000 and <= 9998;
+
 
         [HttpDelete]
+        [Authorize(Roles = "Administrador")]
         [Route("{id}")]
         public async Task<IActionResult> Delete(long id)
         {

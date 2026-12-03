@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using System.Net.Http.Headers;
+using System.Security.Claims;
 using WebApp.Models;
 using WebApp.Services;
 using WebApp.ViewModels;
@@ -57,5 +59,25 @@ public sealed class ApiTokenController : ControllerBase
             token_type = "Bearer",
             expires_in = (int)JwtTokenService.TokenLifetime.TotalSeconds
         });
+    }
+
+    [AllowAnonymous]
+    [HttpPost("autorizar-administrador")]
+    public async Task<IActionResult> AutorizarAdministrador()
+    {
+        if (!AuthenticationHeaderValue.TryParse(Request.Headers.Authorization, out var authorization)
+            || !string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(authorization.Parameter))
+            return Unauthorized();
+
+        var principal = _jwtTokenService.ValidateToken(authorization.Parameter);
+        var userId = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+        var user = userId == null ? null : await _userManager.FindByIdAsync(userId);
+        if (user == null || !user.EmailConfirmed)
+            return Unauthorized();
+
+        return await _userManager.IsInRoleAsync(user, PerfisAcesso.Administrador)
+            ? NoContent()
+            : StatusCode(StatusCodes.Status403Forbidden);
     }
 }

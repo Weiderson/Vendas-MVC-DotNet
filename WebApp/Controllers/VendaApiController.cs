@@ -93,6 +93,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = PerfisAcesso.Administrador)]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateSale(Venda venda)
         {
@@ -122,6 +123,7 @@ namespace WebApp.Controllers
         }
 
         [HttpPut]
+        [Authorize(Roles = PerfisAcesso.Administrador)]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateSale(Venda venda)
         {
@@ -151,6 +153,7 @@ namespace WebApp.Controllers
         }
 
         [HttpDelete]
+        [Authorize(Roles = PerfisAcesso.Administrador)]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteSale(long id)
         {

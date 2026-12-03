@@ -18,7 +18,7 @@ public sealed class ProjecaoApiController(
     {
         try
         {
-            ViewData["AnoSelecionado"] = ano is >= 1 and <= 9998 ? ano : null;
+            ViewData["AnoSelecionado"] = ano is >= 1000 and <= 9998 ? ano : null;
             return View(await service.ListarAsync(HttpContext.RequestAborted));
         }
         catch (Exception ex) when (IsApiError(ex))
@@ -51,16 +51,18 @@ public sealed class ProjecaoApiController(
     }
 
     [HttpPost]
+    [Authorize(Roles = PerfisAcesso.Administrador)]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> Criar(int ano, long valor) => SalvarAsync(ano, valor, false);
 
     [HttpPut]
+    [Authorize(Roles = PerfisAcesso.Administrador)]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> Editar(int ano, long valor) => SalvarAsync(ano, valor, true);
 
     private async Task<IActionResult> SalvarAsync(int ano, long valor, bool editar)
     {
-        if (!ModelState.IsValid || ano is < 1 or > 9998 || (!editar && ano < 1000)
+        if (!ModelState.IsValid || ano is < 1000 or > 9998
             || valor is <= 0 or > int.MaxValue)
             return BadRequest(new { message = "Informe um ano válido e uma meta inteira entre 1 e 2.147.483.647." });
 

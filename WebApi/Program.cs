@@ -8,6 +8,15 @@ using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using System.ComponentModel;
 using System.Security.Claims;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Diagnostics;
+using System.Threading.RateLimiting;
+using OpenTelemetry.Metrics;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Reflection;
 using Microsoft.IdentityModel.Tokens;
 using WebApi.Configure.Swagger;
@@ -59,9 +68,78 @@ if (jwtKeyBytes.Length < 32)
     throw new InvalidOperationException("Jwt:SigningKey must contain at least 256 bits.");
 }
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+            new BadRequestObjectResult(new
+            {
+                message = "Um ou mais campos são inválidos. Corrija os dados enviados."
+            });
+    });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddProblemDetails();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                AutoReplenishment = true
+            }));
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Muitas tentativas. Aguarde um minuto antes de tentar novamente." },
+            cancellationToken);
+    };
+});
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? [];
+if (!builder.Environment.IsDevelopment() && allowedOrigins.Length == 0)
+{
+    throw new InvalidOperationException(
+        "Em Production, configure Cors:AllowedOrigins com a origem HTTPS do WebApp.");
+}
+if (!builder.Environment.IsDevelopment())
+{
+    foreach (var origin in allowedOrigins)
+    {
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var originUri)
+            || originUri.Scheme != Uri.UriSchemeHttps
+            || !string.IsNullOrEmpty(originUri.UserInfo))
+        {
+            throw new InvalidOperationException(
+                "Cors:AllowedOrigins deve conter somente origens HTTPS absolutas, sem credenciais.");
+        }
+    }
+}
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("webapp", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+builder.Services.AddSingleton<ObservabilidadeApi>();
+builder.Services
+    .AddOpenTelemetry()
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation()
+        .AddMeter("WebApi")
+        .AddPrometheusExporter());
 
 builder.Services.AddApiVersioning(options =>
 {
@@ -83,7 +161,7 @@ builder.Services.AddSwaggerGen(c =>
     c.CustomSchemaIds(x => x.GetCustomAttribute<DisplayNameAttribute>(false)?.DisplayName ?? x.Name);
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Description = "Enter only the JWT access token returned by POST /api/v1/auth/login. Swagger adds the Bearer prefix.",
+        Description = "Informe apenas o token JWT retornado por POST /api/v1/auth/login. O Swagger adiciona o prefixo Bearer.",
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
         BearerFormat = "JWT"
@@ -96,6 +174,11 @@ builder.Services.AddHttpClient("WebAppIdentity", client =>
     client.BaseAddress = webAppBaseUri;
     client.Timeout = TimeSpan.FromSeconds(15);
 });
+builder.Services.AddHttpClient("WebAppAuthorization", client =>
+{
+    client.BaseAddress = webAppBaseUri;
+    client.Timeout = TimeSpan.FromSeconds(15);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -117,6 +200,28 @@ builder.Services
             RoleClaimType = ClaimTypes.Role,
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.ContentType = "application/json";
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    message = "Autenticação necessária ou token inválido."
+                });
+            },
+            OnForbidden = async context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.ContentType = "application/json";
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    message = "Você não tem permissão para executar esta operação."
+                });
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -134,6 +239,39 @@ builder.Services.AddScoped<Context>(services => services.GetRequiredService<Sqli
 
 
 var app = builder.Build();
+var observabilidade = app.Services.GetRequiredService<ObservabilidadeApi>();
+var requisicoesMetricas = observabilidade.Meter.CreateCounter<long>(
+    "webapi_requisicoes_total",
+    unit: "{requisicao}",
+    description: "Quantidade de requisições HTTP processadas pela API.");
+var errosMetricas = observabilidade.Meter.CreateCounter<long>(
+    "webapi_erros_total",
+    unit: "{erro}",
+    description: "Quantidade de respostas HTTP com status 400 ou superior.");
+
+var confiarProxy = builder.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders");
+if (!builder.Environment.IsDevelopment() && confiarProxy)
+{
+    var proxys = builder.Configuration.GetSection("Proxy:KnownProxies").Get<string[]>() ?? [];
+    if (proxys.Length == 0)
+        throw new InvalidOperationException(
+            "Em Production, configure Proxy:KnownProxies quando TrustForwardedHeaders estiver habilitado.");
+
+    var forwardedOptions = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1
+    };
+    forwardedOptions.KnownNetworks.Clear();
+    forwardedOptions.KnownProxies.Clear();
+    foreach (var proxy in proxys)
+    {
+        if (!IPAddress.TryParse(proxy, out var address))
+            throw new InvalidOperationException($"Proxy conhecido inválido: {proxy}");
+        forwardedOptions.KnownProxies.Add(address);
+    }
+    app.UseForwardedHeaders(forwardedOptions);
+}
 
 using (var scope = app.Services.CreateScope())
 {
@@ -154,7 +292,7 @@ using (var scope = app.Services.CreateScope())
 
 var versionDescriptionProvider = app.Services.GetRequiredService<IApiVersionDescriptionProvider>();
 
-if (app.Environment.IsDevelopment() || app.Environment.IsProduction())
+if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI(options =>
@@ -167,12 +305,152 @@ if (app.Environment.IsDevelopment() || app.Environment.IsProduction())
     });
 }
 
+if (builder.Configuration.GetValue<bool>("Observability:PrometheusEnabled"))
+{
+    app.MapPrometheusScrapingEndpoint("/metrics");
+}
+app.MapGet("/health/live", () => Results.Ok(new
+{
+    status = "ok",
+    timestampUtc = DateTime.UtcNow
+}));
+
 if (!app.Environment.IsDevelopment())
 {
+    app.UseHsts();
     app.UseHttpsRedirection();
 }
 
+app.UseRouting();
+app.UseCors("webapp");
+app.UseRateLimiter();
+app.UseStatusCodePages(async statusContext =>
+{
+    if (statusContext.HttpContext.Response.HasStarted)
+        return;
+
+    var statusCode = statusContext.HttpContext.Response.StatusCode;
+    var message = statusCode switch
+    {
+        StatusCodes.Status400BadRequest => "A solicitação é inválida.",
+        StatusCodes.Status401Unauthorized => "Autenticação necessária ou token inválido.",
+        StatusCodes.Status403Forbidden => "Você não tem permissão para executar esta operação.",
+        StatusCodes.Status404NotFound => "Recurso inexistente.",
+        StatusCodes.Status503ServiceUnavailable => "O serviço está indisponível no momento.",
+        _ => "Não foi possível processar a solicitação."
+    };
+
+    statusContext.HttpContext.Response.ContentType = "application/json";
+    await statusContext.HttpContext.Response.WriteAsJsonAsync(new { message });
+});
+app.Use(async (context, next) =>
+{
+    var correlationId = context.Request.Headers["X-Correlation-ID"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(correlationId))
+        correlationId = Guid.NewGuid().ToString("N");
+    context.TraceIdentifier = correlationId;
+    context.Response.Headers["X-Correlation-ID"] = correlationId;
+    var inicio = Stopwatch.GetTimestamp();
+    using var atividade = observabilidade.ActivitySource.StartActivity(
+        $"{context.Request.Method} {context.Request.Path}");
+    atividade?.SetTag("http.request.method", context.Request.Method);
+    atividade?.SetTag("url.path", context.Request.Path.Value);
+    try
+    {
+        await next();
+    }
+    finally
+    {
+        var duracao = Stopwatch.GetElapsedTime(inicio);
+        var tags = new TagList
+        {
+            { "http.request.method", context.Request.Method },
+            { "http.response.status_code", context.Response.StatusCode }
+        };
+        requisicoesMetricas.Add(1, tags);
+        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+            errosMetricas.Add(1, tags);
+        atividade?.SetTag("http.response.status_code", context.Response.StatusCode);
+            if (!context.Response.HasStarted)
+                context.Response.Headers["Server-Timing"] = $"app;dur={duracao.TotalMilliseconds:0}";
+    }
+});
+
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    var requerAdministrador = context.GetEndpoint()?.Metadata.GetOrderedMetadata<IAuthorizeData>()
+        .Any(data => data.Roles?.Split(',').Any(role =>
+            role.Trim().Equals("Administrador", StringComparison.Ordinal)) == true) == true;
+    if (!requerAdministrador || context.User.Identity?.IsAuthenticated != true)
+    {
+        await next();
+        return;
+    }
+
+    using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/autorizar-administrador");
+    if (!AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization, out var authorization))
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = "Autenticação necessária ou token inválido."
+        });
+        return;
+    }
+    request.Headers.Authorization = authorization;
+    try
+    {
+        using var client = context.RequestServices.GetRequiredService<IHttpClientFactory>()
+            .CreateClient("WebAppAuthorization");
+        using var response = await client.SendAsync(request, context.RequestAborted);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            context.Response.StatusCode = (int)response.StatusCode;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                message = response.StatusCode == HttpStatusCode.Forbidden
+                    ? "Você não tem permissão para executar esta operação."
+                    : "Autenticação necessária ou token inválido."
+            });
+            return;
+        }
+        if (response.StatusCode != HttpStatusCode.NoContent)
+        {
+            app.Logger.LogError("O serviço de autorização retornou HTTP {StatusCode}.", (int)response.StatusCode);
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                message = "O serviço está indisponível no momento."
+            });
+            return;
+        }
+
+    }
+    catch (HttpRequestException ex)
+    {
+        app.Logger.LogError(ex, "Não foi possível consultar o serviço de autorização.");
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = "O serviço está indisponível no momento."
+        });
+        return;
+    }
+    catch (TaskCanceledException ex) when (!context.RequestAborted.IsCancellationRequested)
+    {
+        app.Logger.LogError(ex, "O serviço de autorização excedeu o tempo limite.");
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = "O serviço excedeu o tempo limite."
+        });
+        return;
+    }
+    if (context.User.Identity is ClaimsIdentity identity && !context.User.IsInRole("Administrador"))
+        identity.AddClaim(new Claim(ClaimTypes.Role, "Administrador"));
+    await next();
+});
 app.UseAuthorization();
 app.UseExceptionHandler();
 
