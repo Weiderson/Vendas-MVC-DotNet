@@ -1,5 +1,5 @@
 html {
-    font-size: 14px;
+    font-size: 16px;
 }
 
 .details-photo {
@@ -102,7 +102,7 @@ html {
 .listagem-modal .modal-header {
     padding: 1.1rem 1.35rem;
     border-bottom: 1px solid #ddd8ef;
-    background-color: #f0eef8;
+    background: linear-gradient(135deg, #f5f3fc 0%, #e4def7 55%, #d6cdf2 100%);
 }
 
 .listagem-modal .modal-title {
@@ -239,6 +239,13 @@ body {
     background-color: #66607d17 !important;
 }
 
+.navbar .nav-link.nav-current {
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.35em;
+}
+
 .navbar-user-nav {
     flex-direction: row;
     align-items: center;
@@ -306,9 +313,9 @@ body {
 }
 
 .table tr th {
-    background-color: #b4b4b5;
-    color: ghostwhite;
-    font-size: 15px;
+    background-color: #f0eef8;
+    color: #3f3772;
+    font-size: 1rem;
 }
 
 table.dataTable tbody tr.selected > * {
@@ -337,13 +344,16 @@ table.dataTable tbody tr.selected > * {
 
 
 .det_4 {
-    color: #5bd2de;
-    text-shadow: 0px 0px 2px white, 0 0 2px white, 0 0 1px white;
+    color: #176079;
 }
 
 .exc_5 {
-    color: #ff9090;
-    text-shadow: 0px 0px 2px white, 0 0 2px white, 0 0 1px white;
+    color: #a12d3a;
+}
+
+.custom-button {
+    min-width: 44px;
+    min-height: 44px;
 }
 
 table th {
@@ -435,17 +445,33 @@ table.table.table-bordered {
     border-color: var(--bs-border-color);
 }
 
-#minhaTabela {
+#minhaTabela,
+#projecoesTabela {
     border: none;
 }
 
-    #minhaTabela th {
+    #minhaTabela th,
+    #projecoesTabela th {
         border-bottom: none;
     }
 
-    #minhaTabela td {
+    #minhaTabela td,
+    #projecoesTabela td {
         border: none;
     }
+
+.btn-add-record {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #2b5b84;
+    --bs-btn-border-color: #2b5b84;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #224a6b;
+    --bs-btn-hover-border-color: #1f4361;
+    --bs-btn-focus-shadow-rgb: 43, 91, 132;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #1f4361;
+    --bs-btn-active-border-color: #1b3b55;
+}
 
 .cardchat {
     color: #3f3772;
@@ -477,7 +503,7 @@ table.table.table-bordered {
 }
 
 .font-projecao {
-    color: #9966ff;
+    color: #5943a8;
 }
 
 .venda-action-button {
@@ -488,18 +514,19 @@ table.table.table-bordered {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.65rem;
+    gap: 0.5rem;
     margin: -0.25rem 0 0.75rem;
 }
 
 .dashboard-year-filter label {
     color: #3f3772;
-    font-size: 1.05rem;
+    font-size: 0.875rem;
     font-weight: 600;
 }
 
 .dashboard-year-select {
-    width: 8rem;
+    width: 5.75rem;
+    padding: 0.25rem 1.85rem 0.25rem 0.65rem;
     border: 1px solid rgb(63 55 114 / 18%);
     border-radius: 0.45rem;
     background-color: rgb(255 255 255 / 48%);
@@ -509,8 +536,9 @@ table.table.table-bordered {
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     color: #3f3772;
+    font-size: 0.875rem;
     font-weight: 600;
-    padding-right: 2.25rem;
+    line-height: 1.35;
     cursor: pointer;
 }
 
@@ -859,16 +887,16 @@ code {
     position: relative;
     display: flex;
     width: 100%;
-    min-height: 2.4rem;
+    min-height: 2.6rem;
     height: auto !important;
     align-items: center;
     justify-content: center;
     margin: 0;
-    padding: 0.35rem 2.5rem;
+    padding: 0.45rem 2.5rem;
     color: #24205f;
     font-weight: 500;
-    font-size: 0.875rem;
-    line-height: 1.3;
+    font-size: 1rem;
+    line-height: 1.4;
     background-color: rgba(255, 255, 255, 0.5);
     border: 1px solid rgba(63, 55, 114, 0.12);
     border-radius: 0.75rem;
@@ -886,7 +914,7 @@ code {
 .connection-status-content .ifa {
     flex: 0 0 auto;
     color: #3f3772 !important;
-    font-size: 1rem;
+    font-size: 1.05rem;
     opacity: 0.7;
 }
 
@@ -1219,7 +1247,7 @@ code {
     gap: 0.45rem;
     margin-top: 0.7rem;
     color: #5142ad;
-    font-size: 0.78rem;
+    font-size: 0.85rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1228,6 +1256,18 @@ code {
 @media (max-width: 767.98px) {
     .home-status {
         grid-template-columns: 1fr;
+    }
+
+    @media (max-width: 380px) {
+        .home-card {
+            padding: 1.5rem 1rem;
+        }
+
+        .home-action-icon {
+            width: 3.5rem;
+            height: 3.5rem;
+            flex-basis: 3.5rem;
+        }
     }
 
     .home-actions {

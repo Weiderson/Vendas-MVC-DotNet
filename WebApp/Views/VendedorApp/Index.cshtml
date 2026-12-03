@@ -82,7 +82,7 @@
             <div class="card">
                 
                 <div class="card-header cardchat bg-opacity-10 text-center">
-                    <i class="bi bi-cash-coin cardchat"></i>
+                    <i class="fa-solid fa-coins" aria-hidden="true"></i>
                     <span id="tituloVendasAno">Vendas realizadas em @anoSelecionado</span>
                 </div>
                 
@@ -90,7 +90,7 @@
                     <div class="dashboard-summary-value">
                         <h3 id="totalVendasAtivas" class="font-venda mb-0">@totalvenda</h3>
                         <span id="resumoMetaAnual" class="dashboard-meta-summary">
-                            @percentualMeta.ToString("P1", new CultureInfo("pt-BR", false)) da meta anual
+                            @(projecao > 0 ? $"{percentualMeta.ToString("P1", new CultureInfo("pt-BR", false))} da meta anual" : "Meta anual não definida")
                         </span>
                     </div>
                     <hr>
@@ -124,31 +124,34 @@
         <div class="col-md-4 mb-4">
             <div class="card">
                 <div class="card-header cardchat text-center">
-                    <i class="bi bi-bar-chart-line-fill"></i> Progresso da meta
+                    <i class="fa-solid fa-chart-bar" aria-hidden="true"></i> Progresso da meta
                 </div>
                 <div class="card-body dashboard-progress">
                     <div class="dashboard-progress-values">
                         <span>Realizado</span>
-                        <strong id="percentualMetaAnual">@percentualMeta.ToString("P1", new CultureInfo("pt-BR", false))</strong>
+                        <strong id="percentualMetaAnual">@(projecao > 0 ? percentualMeta.ToString("P1", new CultureInfo("pt-BR", false)) : "—")</strong>
                     </div>
                     <div class="dashboard-progress-track"
                          role="progressbar"
                          aria-label="Progresso da meta anual"
                          aria-valuemin="0"
                          aria-valuemax="100"
-                         aria-valuenow="@larguraProgresso">
+                         aria-valuenow="@larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)"
+                         aria-valuetext="@(projecao > 0 ? percentualMeta.ToString("P1", new CultureInfo("pt-BR", false)) : "Meta anual não definida")">
                         <div id="barraMetaAnual"
                              class="dashboard-progress-fill @(percentualMeta >= 1 ? "dashboard-progress-complete" : "")"
                              style="width: @larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)%"></div>
                     </div>
                     <div class="dashboard-progress-legend">
                         <span id="vendasRealizadasProgress">@totalvenda</span>
-                        <span>@Html.Raw(string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecao))</span>
+                        <span id="metaAnualProgress">@(projecao > 0 ? projecao.ToString("C0", new CultureInfo("pt-BR", false)) : "Não definida")</span>
                     </div>
                     <p id="valorRestanteMeta" class="dashboard-progress-remaining">
-                        @(valorRestante > 0
-                            ? $"Faltam {valorRestanteCurrency} para atingir a meta"
-                            : "Meta anual atingida")
+                        <span id="valorRestanteMetaTexto">@(projecao <= 0
+                            ? "Meta anual não definida."
+                            : valorRestante > 0 ? $"Faltam {valorRestanteCurrency} para atingir a meta" : "Meta anual atingida")</span>
+                        <a id="cadastrarMetaAnual" href="@Url.Action("Index", "ProjecaoApi", new { ano = anoSelecionado })"
+                           class="anewcolor" hidden="@(projecao > 0)">Definir meta</a>
                     </p>
                 </div>
             </div>
@@ -157,7 +160,7 @@
         <div class="col-md-4 mb-4">
             <div class="card text-end">
                 <div class="card-header cardchat text-center">
-                    <i class="bi bi-megaphone-fill cardchat"></i> Metas e premissas
+                    <i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Metas e premissas
                 </div>
                 <div class="card-body dashboard-targets">
                     <div class="dashboard-target-item">
@@ -167,7 +170,7 @@
                                 href="@Url.Action("Index", "ProjecaoApi", new { ano = anoSelecionado })"
                                 title="Gerenciar meta na API PROJEÇÃO"
                                 aria-label="Gerenciar meta anual na API PROJEÇÃO">
-                            <strong id="metaAnual" class="font-projecao">@Html.Raw(string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecao))</strong>
+                            <strong id="metaAnual" class="font-projecao">@(projecao > 0 ? projecao.ToString("C0", new CultureInfo("pt-BR", false)) : "Não definida")</strong>
                             <i class="fa-solid fa-pencil" aria-hidden="true"></i>
                         </a>
                     </div>
@@ -206,6 +209,7 @@
         </div>
         <form id="inactiveSellerFilter" method="get" action="@Url.Action("Index", "VendedorApp")"
               class="inactive-seller-filter">
+            <input type="hidden" name="ano" id="anoFiltro" value="@anoSelecionado" />
             <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="incluirInativos" name="incluirInativos"
                        value="true" checked="@(incluirInativos ? "checked" : null)" />
@@ -399,9 +403,9 @@
                 layout: {
                     topStart: {
                         buttons: [
-                            { extend: 'excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
-                            { extend: 'pdf', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
-                            { extend: 'print', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } }
+                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
+                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
+                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } }
                         ]
                     }
                 },
@@ -469,9 +473,11 @@
                     const url = new URL(window.location.href);
                     url.searchParams.set('ano', String(painel.anoSelecionado));
                     window.history.replaceState({}, '', url);
+                    document.getElementById('anoFiltro').value = painel.anoSelecionado;
                     const projectionUrl = new URL($('#metaAnualEdit').attr('href'), window.location.origin);
                     projectionUrl.searchParams.set('ano', String(painel.anoSelecionado));
                     $('#metaAnualEdit').attr('href', projectionUrl.toString());
+                    $('#cadastrarMetaAnual').attr('href', projectionUrl.toString());
                 }).fail(function () {
                     window.location.assign('@Url.Action("Index", "VendedorApp")' +
                         '?ano=' + encodeURIComponent(selectedYear) +
@@ -522,6 +528,7 @@
                     data: {
                         __RequestVerificationToken: antiForgeryToken,
                         id: selectedVendedorId,
+                        ano: Number($('#anoFiltro').val()),
                         incluirInativos: $('#incluirInativos').is(':checked')
                     }
                 })
@@ -689,8 +696,10 @@
                     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
                         .format(Number(painel.vendasInativosAno));
                 document.getElementById('metaAnual').textContent =
-                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-                        .format(Number(painel.projecao));
+                    Number(painel.projecao) > 0
+                        ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+                            .format(Number(painel.projecao))
+                        : 'Não definida';
 
                 const annualSales = Number(painel.totalVendasAtivas);
                 const projection = Number(painel.projecao);
@@ -709,8 +718,8 @@
                 const progressWidth = Math.min(Math.max(percentage * 100, 0), 100);
 
                 document.getElementById('resumoMetaAnual').textContent =
-                    `${percentageText} da meta anual`;
-                document.getElementById('percentualMetaAnual').textContent = percentageText;
+                    projection > 0 ? `${percentageText} da meta anual` : 'Meta anual não definida';
+                document.getElementById('percentualMetaAnual').textContent = projection > 0 ? percentageText : '—';
                 document.getElementById('barraMetaAnual').style.width =
                     `${progressWidth.toFixed(1)}%`;
                 document.getElementById('barraMetaAnual').classList.toggle(
@@ -718,12 +727,18 @@
                     percentage >= 1);
                 document.querySelector('.dashboard-progress-track')
                     .setAttribute('aria-valuenow', progressWidth.toFixed(1));
+                document.querySelector('.dashboard-progress-track')
+                    .setAttribute('aria-valuetext', projection > 0 ? percentageText : 'Meta anual não definida');
                 document.getElementById('vendasRealizadasProgress').textContent =
                     painel.totalVendasAtivasCurrency;
-                document.getElementById('valorRestanteMeta').textContent =
-                    remaining > 0
+                document.getElementById('metaAnualProgress').textContent = projection > 0
+                    ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(projection)
+                    : 'Não definida';
+                document.getElementById('valorRestanteMetaTexto').textContent =
+                    projection <= 0 ? 'Meta anual não definida.' : remaining > 0
                         ? `Faltam ${remainingText} para atingir a meta`
                         : 'Meta anual atingida';
+                document.getElementById('cadastrarMetaAnual').hidden = projection > 0;
 
                 const bestSellers = document.getElementById('melhoresDesempenhos');
                 while (bestSellers.firstChild) {

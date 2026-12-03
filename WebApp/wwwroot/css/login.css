@@ -77,6 +77,19 @@ hr.config2 {
     font-weight: 600;
 }
 
+.account-card .account-primary {
+    color: #fff;
+    background-color: #3f3772;
+    border-color: #3f3772;
+}
+
+.account-card .account-primary:hover,
+.account-card .account-primary:focus-visible {
+    color: #fff;
+    background-color: #2f285e;
+    border-color: #2f285e;
+}
+
 .account-card .account-status-message,
 .account-card .account-validation-message {
     width: 100%;

@@ -103,6 +103,8 @@ Na aplicação web, **Inativar** e **Reativar** chamam `PATCH /api/v1/vendedor/{
 
 A página **PROJEÇÃO** consulta a meta e calcula os indicadores diretamente no banco. O botão da meta abre a página **API PROJEÇÃO**, onde é possível listar, cadastrar e alterar metas anuais usando a API. As duas páginas usam o mesmo banco; para ver uma alteração no painel, atualize-o. O cadastro usa `POST /api/v1/projecao` e a alteração usa `PUT /api/v1/projecao/ano/{ano}` com `{"valor": 350000}`; a alteração exige uma meta ativa existente. A API também oferece `GET /api/v1/projecao/ano/{ano}`, que retorna `existe: false` e `valor: null` quando não há meta ativa. Uma projeção excluída para o mesmo ano não é reativada automaticamente: a API informa conflito. A exclusão de metas não está disponível na página.
 
+Quando não há uma meta positiva para o ano selecionado, o painel informa que ela não está definida e oferece um link para gerenciá-la. O ano selecionado é preservado ao filtrar vendedores e ao inativar ou reativar um vendedor.
+
 Todas as operações de negócio da API exigem um JWT no cabeçalho `Authorization: Bearer`. A exceção é `POST /api/v1/auth/login`, público para autenticação: envie `email` e `password` em JSON. A API encaminha as credenciais ao WebApp, que valida o ASP.NET Core Identity e emite o JWT com validade de 15 minutos. No Swagger, use **Authorize** e informe somente o token, sem o prefixo `Bearer`. O upload aceita somente PNG/JPEG com até 5 MiB por arquivo; as imagens continuam armazenadas como BLOB no SQLite.
 
 O Swagger apresenta as rotas e os modelos disponíveis para cada versão.

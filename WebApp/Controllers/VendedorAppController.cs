@@ -102,16 +102,16 @@ namespace WebApp.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(long id, bool incluirInativos = false)
+        public async Task<IActionResult> Delete(long id, bool incluirInativos = false, int? ano = null)
         {
-            return await AtualizarStatusAsync(id, ativo: false, incluirInativos: incluirInativos);
+            return await AtualizarStatusAsync(id, ativo: false, incluirInativos: incluirInativos, ano: ano);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Reactivate(long id, bool incluirInativos = false)
+        public async Task<IActionResult> Reactivate(long id, bool incluirInativos = false, int? ano = null)
         {
-            return await AtualizarStatusAsync(id, ativo: true, incluirInativos: incluirInativos);
+            return await AtualizarStatusAsync(id, ativo: true, incluirInativos: incluirInativos, ano: ano);
         }
 
         [HttpPost]
@@ -157,7 +157,8 @@ namespace WebApp.Controllers
         private async Task<IActionResult> AtualizarStatusAsync(
             long id,
             bool ativo,
-            bool incluirInativos)
+            bool incluirInativos,
+            int? ano)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var user = userId == null ? null : await _userManager.FindByIdAsync(userId);
@@ -212,7 +213,7 @@ namespace WebApp.Controllers
             }
 
             var painel = await _painelVendedoresService.ObterAsync(
-                incluirInativos, null, HttpContext.RequestAborted);
+                incluirInativos, ano, HttpContext.RequestAborted);
             var cultura = CultureInfo.GetCultureInfo("pt-BR");
             return Json(new
             {
@@ -225,6 +226,7 @@ namespace WebApp.Controllers
                 projecaoIndividualOriginal = painel.ProjecaoIndividualOriginal,
                 quantidadeVendedoresPlanejada = painel.QuantidadeVendedoresPlanejada,
                 vendasInativosAno = painel.VendasInativosAno,
+                anoSelecionado = painel.AnoSelecionado,
                 vendedores = painel.Vendedores.Select(v => new
                 {
                     id = v.Id,

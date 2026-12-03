@@ -21,6 +21,7 @@
         <hr class="config1" />
 
         <div class="panel-body">
+            <h1 class="h4 itemLogin">Entrar</h1>
             @if (TempData["StatusMessage"] is string statusMessage)
             {
                 <div class="alert alert-info account-status-message" role="status">@statusMessage</div>
@@ -42,7 +43,7 @@
                 </div>
 
                 <div class="form-group item itemLogin">
-                    <input type="submit" value="Acessar" class="form-control btn btn-light input-sm">
+                    <input type="submit" value="Acessar" class="form-control btn btn-light account-primary input-sm">
                 </div>
 
                 <div class="form-group itemLogin text-center">

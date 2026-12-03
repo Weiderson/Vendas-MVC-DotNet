@@ -15,7 +15,7 @@
         <div class="alert alert-light alert-dismissible fade show connection-status" role="alert">
             <span class="connection-status-content">
                 <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
-                <span><span class="textdot">API VENDA</span> está conectada diretamente à API.</span>
+                <span><span class="textdot">API VENDA</span> consulta os dados pela API.</span>
             </span>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
         </div>
@@ -52,6 +52,26 @@
                         <span class="home-action-title">API VENDA</span>
                         <span class="home-action-description">Consulte e explore os registros de vendas.</span>
                         <span class="home-action-cta">Acessar vendas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+                    </span>
+                </a>
+                <a class="home-action" href="@Url.Action("Index", "VendedorApi")">
+                    <span class="home-action-icon home-action-icon-projection" aria-hidden="true">
+                        <i class="fa-solid fa-users"></i>
+                    </span>
+                    <span class="home-action-copy">
+                        <span class="home-action-title">API VENDEDORES</span>
+                        <span class="home-action-description">Gerencie vendedores e suas fotos.</span>
+                        <span class="home-action-cta">Acessar vendedores <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+                    </span>
+                </a>
+                <a class="home-action" href="@Url.Action("Index", "ProjecaoApi")">
+                    <span class="home-action-icon home-action-icon-api" aria-hidden="true">
+                        <i class="fa-solid fa-bullseye"></i>
+                    </span>
+                    <span class="home-action-copy">
+                        <span class="home-action-title">API PROJEÇÃO</span>
+                        <span class="home-action-description">Consulte e gerencie as metas anuais.</span>
+                        <span class="home-action-cta">Acessar metas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
                     </span>
                 </a>
             </div>
