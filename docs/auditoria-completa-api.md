@@ -125,41 +125,6 @@ Os testes cobrem lógica e integração local, não exploração real de rede, p
 5. Executar pentest autorizado e retestar todos os endpoints administrativos e públicos.
 6. Manter a suíte xUnit completa e adicionar testes de carga apenas em projeto separado.
 
-## Telas do sistema
-
-Principais telas capturadas para documentação, demonstração e avaliação.
-
-![Página inicial do sistema](images/01-pagina-inicial.png)
-
-
-**1. Página inicial** — Navegação principal e ações disponíveis.
-
-
-![Tela de login](images/02-tela-login.png)
-
-
-**2. Tela de login** — Autenticação de contas cadastradas.
-
-
-![Painel de projeção anual](images/04-painel-projecao.png)
-
-
-**4. Painel de projeção anual** — Metas, vendas e resultados por vendedor.
-
-
-
-
-![Tela de perfil Consulta](images/10-perfil-consulta.png)
-
-
-**10. Perfil Consulta** — Visualização com alterações restritas.
-
-
-![Tela de erro durante requisição da API](images/11-erro-api.png)
-
-
-**11. Erro da API** — Informação de status e orientação para falhas.
-
 ## Arquivos associados à auditoria
 
 ### Autenticação e segurança
