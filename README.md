@@ -50,6 +50,76 @@ dotnet run --project .\WebApp\WebApp.csproj --launch-profile http
 | API Projecao | http://localhost:5085/ProjecaoApi |
 | Swagger | http://localhost:5152/swagger |
 
+## Telas do sistema
+
+As capturas abaixo apresentam os principais fluxos da aplicacao.
+
+<details open>
+<summary>1. Pagina inicial</summary>
+
+<p align="center"><img src="docs/images/01-pagina-inicial.png" alt="Pagina inicial do sistema" width="900"></p>
+</details>
+
+<details>
+<summary>2. Tela de login</summary>
+
+<p align="center"><img src="docs/images/02-tela-login.png" alt="Tela de autenticacao" width="900"></p>
+</details>
+
+<details>
+<summary>3. Cadastro de conta</summary>
+
+<p align="center"><img src="docs/images/03-cadastro-conta.png" alt="Tela de cadastro de conta" width="900"></p>
+</details>
+
+<details>
+<summary>4. Painel de projeção anual</summary>
+
+<p align="center"><img src="docs/images/04-painel-projecao.png" alt="Painel anual de vendas e metas" width="900"></p>
+</details>
+
+<details>
+<summary>5. API Venda</summary>
+
+<p align="center"><img src="docs/images/05-api-vendas.png" alt="Tela de gestao de vendas" width="900"></p>
+</details>
+
+<details>
+<summary>6. API Vendedores</summary>
+
+<p align="center"><img src="docs/images/06-api-vendedores.png" alt="Tela de gestao de vendedores" width="900"></p>
+</details>
+
+<details>
+<summary>7. API Projecao</summary>
+
+<p align="center"><img src="docs/images/07-api-projecao.png" alt="Tela de gestao de metas" width="900"></p>
+</details>
+
+<details>
+<summary>8. Gestao de usuarios</summary>
+
+<p align="center"><img src="docs/images/08-gestao-usuarios.png" alt="Tela de gestao de usuarios e perfis" width="900"></p>
+</details>
+
+<details>
+<summary>9. Confirmacao de e-mail</summary>
+
+<p align="center"><img src="docs/images/09-confirmacao-email.png" alt="Tela de confirmacao de e-mail" width="900"></p>
+</details>
+
+<details>
+<summary>10. Perfil Consulta</summary>
+
+<p align="center"><img src="docs/images/10-perfil-consulta.png" alt="Tela exibida para perfil Consulta" width="900"></p>
+</details>
+
+<details>
+<summary>11. Erro da API</summary>
+
+<p align="center"><img src="docs/images/11-erro-api.png" alt="Tela de erro durante requisicao da API" width="900"></p>
+</details>
+
 ## Dados de demonstracao
 
 O seed cria, em banco vazio:
@@ -111,7 +181,7 @@ dotnet test .\tests\Vendas.IntegrationTests\Vendas.IntegrationTests.csproj
 
 ## Documentacao
 
-- [Auditoria completa da API](docs/auditoria-completa-api.html)
+- [Auditoria completa da API](docs/auditoria-completa-api.md)
 
 ## Estrutura principal
 

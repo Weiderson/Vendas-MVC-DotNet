@@ -64,7 +64,8 @@
         <main id="main-content" role="main" class="pb-3">
             @if (currentAction == "Index"
                 && (currentController is "VendedorApp" or "VendaApi" or "VendedorApi" or "ProjecaoApi")
-                && User.Identity?.IsAuthenticated == true && !User.IsInRole("Administrador"))
+                && User.Identity?.IsAuthenticated == true && !User.IsInRole("Administrador")
+                && !ViewContext.View.Path.EndsWith("ErroAPI.cshtml", StringComparison.OrdinalIgnoreCase))
             {
                 <partial name="_AvisoPerfilConsulta" />
             }
