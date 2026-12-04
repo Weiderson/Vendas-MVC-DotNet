@@ -4,7 +4,7 @@ public sealed record PainelVendedoresResult
 {
     public required IReadOnlyList<VendedorVM> Vendedores { get; init; }
     public required decimal TotalVendasAtivas { get; init; }
-    public required int Projecao { get; init; }
+    public required long Projecao { get; init; }
     public required int QuantidadeVendedoresAtivos { get; init; }
     public required long ProjecaoIndividual { get; init; }
     public required long ProjecaoIndividualOriginal { get; init; }

@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using WebApi.Application.ViewModel;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
@@ -36,8 +37,12 @@ namespace WebApi.Controllers.v3
             {
                 var paginaAtual = Math.Max(pagina ?? 1, 1);
                 var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
+                var deslocamento = ((long)paginaAtual - 1) * tamanhoAtual;
+                if (deslocamento > int.MaxValue)
+                    return BadRequest("Página solicitada excede o limite permitido.");
                 consulta = consulta
-                    .Skip((paginaAtual - 1) * tamanhoAtual)
+                    .OrderBy(f => f.Id)
+                    .Skip((int)deslocamento)
                     .Take(tamanhoAtual);
             }
             var fotos = await consulta
@@ -149,7 +154,15 @@ namespace WebApi.Controllers.v3
             };
 
             _db.Fotos.Add(newPhoto);
-            await _db.SaveChangesAsync(HttpContext.RequestAborted);
+            try
+            {
+                await _db.SaveChangesAsync(HttpContext.RequestAborted);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 or 2067 })
+            {
+                _logger.LogWarning(ex, "A foto ou o vendedor {VendedorId} mudou durante o envio.", foto.VendedorId);
+                return Conflict("O vendedor não está mais disponível ou já possui uma foto.");
+            }
 
             _logger.LogInformation("Foto enviada para o vendedor {VendedorId}.", foto.VendedorId);
             return Ok();
@@ -212,12 +225,16 @@ namespace WebApi.Controllers.v3
             await using var stream = file.OpenReadStream();
             try
             {
-                using var imagem = SKBitmap.Decode(stream);
-                if (imagem is null || imagem.Width <= 0 || imagem.Height <= 0)
+                using var codec = SKCodec.Create(stream);
+                if (codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0)
                     return (ErroImagemInvalida(), null);
-                if (imagem.Width > maximumWidth || imagem.Height > maximumHeight ||
-                    imagem.Width * imagem.Height > maximumPixels)
+                if (codec.Info.Width > maximumWidth || codec.Info.Height > maximumHeight ||
+                    (long)codec.Info.Width * codec.Info.Height > maximumPixels)
                     return (BadRequest("A imagem excede o limite de 4096 x 4096 pixels ou 16 megapixels."), null);
+
+                using var imagem = SKBitmap.Decode(codec);
+                if (imagem is null)
+                    return (ErroImagemInvalida(), null);
 
                 using var limpa = new SKBitmap(
                     new SKImageInfo(imagem.Width, imagem.Height, SKColorType.Bgra8888, SKAlphaType.Premul));

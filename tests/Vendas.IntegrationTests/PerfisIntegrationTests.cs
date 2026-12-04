@@ -214,6 +214,113 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
     }
 
     [Fact]
+    public async Task RotasInternasExigemChaveEBloqueioRevogaOperacoesAdministrativas()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using var cliente = AmbienteIntegracao.CriarCliente();
+        var token = await TokenAsync(cliente, ambiente.WebApiUrl, "admin@example.invalid");
+        var login = new { email = "admin@example.invalid", password = AmbienteIntegracao.Senha };
+
+        using var semChave = await cliente.PostAsJsonAsync(ambiente.WebAppUrl + "/api/auth/token", login);
+        Assert.Equal(HttpStatusCode.Forbidden, semChave.StatusCode);
+        using var chaveInvalida = new HttpRequestMessage(HttpMethod.Post, ambiente.WebAppUrl + "/api/auth/token")
+        {
+            Content = JsonContent.Create(login)
+        };
+        chaveInvalida.Headers.Add("X-Internal-Api-Key", Convert.ToBase64String(new byte[32]));
+        using var respostaInvalida = await cliente.SendAsync(chaveInvalida);
+        Assert.Equal(HttpStatusCode.Forbidden, respostaInvalida.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, await ApiAsync(cliente, HttpMethod.Post,
+            ambiente.WebAppUrl + "/api/auth/autorizar-administrador", token));
+
+        var projecao = ambiente.WebApiUrl + "/api/v1/projecao";
+        Assert.Equal(HttpStatusCode.OK, await ApiAsync(cliente, HttpMethod.Post, projecao, token,
+            new { ano = "3000", valor = 10 }));
+        using (var db = AmbienteIntegracao.Abrir(ambiente.UsuariosDb))
+            AmbienteIntegracao.Executar(db, "UPDATE AspNetUsers SET LockoutEnd=$fim WHERE NormalizedEmail=$email",
+                ("$fim", DateTimeOffset.UtcNow.AddMinutes(15).ToString("O")),
+                ("$email", "ADMIN@EXAMPLE.INVALID"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await ApiAsync(cliente, HttpMethod.Put,
+            projecao + "/ano/3000", token, new { valor = 20 }));
+        Assert.Equal(HttpStatusCode.OK, await ApiAsync(cliente, HttpMethod.Get, projecao, token));
+    }
+
+    [Fact]
+    public async Task LogoutExigePostETokenAntifalsificacao()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using var cliente = AmbienteIntegracao.CriarCliente();
+        var home = await LoginAsync(cliente, ambiente.WebAppUrl, "consulta@example.invalid");
+
+        using var get = await cliente.GetAsync(ambiente.WebAppUrl + "/Account/Logout");
+        Assert.True(get.StatusCode is HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.OK, (await ObterAsync(cliente, ambiente.WebAppUrl + "/VendaApi")).Status);
+        using var semToken = await cliente.PostAsync(ambiente.WebAppUrl + "/Account/Logout",
+            new FormUrlEncodedContent([]));
+        Assert.Equal(HttpStatusCode.BadRequest, semToken.StatusCode);
+
+        var resultado = await EnviarFormularioAsync(cliente, ambiente.WebAppUrl + "/Account/Logout", new()
+        {
+            ["__RequestVerificationToken"] = Antiforgery(home.Corpo)
+        });
+        Assert.Equal(HttpStatusCode.OK, resultado.Status);
+        Assert.Contains("/Account/Login", (await ObterAsync(cliente, ambiente.WebAppUrl + "/VendaApi")).Url);
+    }
+
+    [Fact]
+    public async Task ChavesInternasDiferentesSinalizamServicoIndisponivel()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync(apiComChaveDiferente: true);
+        using var cliente = AmbienteIntegracao.CriarCliente();
+        using var resposta = await cliente.PostAsJsonAsync(ambiente.WebApiUrl + "/api/v1/auth/login",
+            new { email = "admin@example.invalid", password = AmbienteIntegracao.Senha });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, resposta.StatusCode);
+
+        using var requisicao = new HttpRequestMessage(HttpMethod.Post, ambiente.WebAppUrl + "/api/auth/token")
+        {
+            Content = JsonContent.Create(new { email = "admin@example.invalid", password = AmbienteIntegracao.Senha })
+        };
+        requisicao.Headers.Add("X-Internal-Api-Key",
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("synthetic-internal-key-32-bytes!")));
+        using var tokenResposta = await cliente.SendAsync(requisicao);
+        Assert.Equal(HttpStatusCode.OK, tokenResposta.StatusCode);
+        using var json = JsonDocument.Parse(await tokenResposta.Content.ReadAsStringAsync());
+        var token = json.RootElement.GetProperty("access_token").GetString()!;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await ApiAsync(cliente, HttpMethod.Post,
+            ambiente.WebApiUrl + "/api/v1/projecao", token, new { ano = "3000", valor = 10 }));
+    }
+
+    [Fact]
+    public async Task ServicosNaoIniciamComChaveInternaInvalida()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        var webApp = await ambiente.ConfigurarAdministradorAsync("", "chave-invalida");
+        Assert.NotEqual(0, webApp.Codigo);
+        Assert.Contains("InternalApi:Key", webApp.Saida);
+        var webApi = await ambiente.IniciarApiLegadaAsync(ambiente.NegocioDb, "chave-invalida");
+        Assert.NotEqual(0, webApi.Codigo);
+        Assert.Contains("InternalApi:Key", webApi.Saida);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", HttpStatusCode.OK)]
+    [InlineData("127.0.0.2", HttpStatusCode.TemporaryRedirect)]
+    public async Task WebAppAceitaProtocoloEncaminhadoApenasDeProxyConfiavel(string proxy, HttpStatusCode esperado)
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarWebAppComProxyAsync(proxy);
+        using var cliente = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        using var requisicao = new HttpRequestMessage(HttpMethod.Get, ambiente.WebAppUrl + "/Account/Login");
+        requisicao.Headers.Add("X-Forwarded-Proto", "https");
+        using var resposta = await cliente.SendAsync(requisicao);
+        Assert.Equal(esperado, resposta.StatusCode);
+    }
+
+    [Fact]
     public async Task CorsDeveAceitarSomenteAOrigemConfigurada()
     {
         await using var ambiente = new AmbienteIntegracao(projetos);
@@ -258,6 +365,133 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
         Assert.True(vendas.RootElement.GetArrayLength() <= 1);
     }
 
+    [Theory]
+    [InlineData("venda")]
+    [InlineData("vendedor")]
+    [InlineData("projecao")]
+    [InlineData("foto")]
+    public async Task PaginacaoOrdenaPorIdERejeitaDeslocamentoExcessivo(string recurso)
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using var cliente = AmbienteIntegracao.CriarCliente();
+        var token = await TokenAsync(cliente, ambiente.WebApiUrl, "admin@example.invalid");
+        var versao = recurso == "foto" ? "v3" : "v1";
+        var caminho = ambiente.WebApiUrl + $"/api/{versao}/{recurso}";
+        var ids = new List<long>();
+        for (var pagina = 1; pagina <= 2; pagina++)
+        {
+            using var requisicao = new HttpRequestMessage(HttpMethod.Get,
+                caminho + $"?pagina={pagina}&tamanhoPagina=1");
+            requisicao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var resposta = await cliente.SendAsync(requisicao);
+            Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+            using var json = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync());
+            ids.Add(json.RootElement.EnumerateArray().Single().GetProperty("id").GetInt64());
+        }
+        Assert.True(ids[0] < ids[1]);
+        Assert.Equal(HttpStatusCode.BadRequest, await ApiAsync(cliente, HttpMethod.Get,
+            caminho + "?pagina=2147483647&tamanhoPagina=200", token));
+    }
+
+    [Fact]
+    public async Task PainelRenderizaMetaRedistribuidaERejeitaAnoInvalido()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using var cliente = AmbienteIntegracao.CriarCliente();
+        await LoginAsync(cliente, ambiente.WebAppUrl, "admin@example.invalid");
+        using (var db = AmbienteIntegracao.Abrir(ambiente.NegocioDb))
+        {
+            AmbienteIntegracao.Executar(db, "UPDATE Vendedores SET Situacao='Inativo' WHERE Id=(SELECT MIN(Id) FROM Vendedores)");
+            AmbienteIntegracao.Executar(db, "UPDATE Projecoes SET Valor=3000000000 WHERE Ano='2026'");
+        }
+        var painel = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp?ano=2026");
+        Assert.Equal(HttpStatusCode.OK, painel.Status);
+        Assert.Contains("3.000.000.000", painel.Corpo);
+
+        var pagina = await ObterAsync(cliente, ambiente.WebAppUrl + "/Account/Login");
+        var atualizacao = await EnviarFormularioAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/UpdateYear", new()
+        {
+            ["ano"] = "2026", ["__RequestVerificationToken"] = Antiforgery(pagina.Corpo)
+        });
+        using var json = JsonDocument.Parse(atualizacao.Corpo);
+        var metaIndividual = json.RootElement.GetProperty("projecaoIndividualCurrency").GetString();
+        Assert.Contains(WebUtility.HtmlEncode(metaIndividual!), painel.Corpo);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp?ano=9999")).Status);
+    }
+
+    [Fact]
+    public async Task DetalhesSeparamCadastroEVendasDoAnoSelecionado()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using var cliente = AmbienteIntegracao.CriarCliente();
+        await LoginAsync(cliente, ambiente.WebAppUrl, "consulta@example.invalid");
+        using (var db = AmbienteIntegracao.Abrir(ambiente.NegocioDb))
+        {
+            AmbienteIntegracao.Executar(db, "UPDATE Vendas SET DtExclusao='2025-12-31' WHERE Id=" +
+                "(SELECT Id FROM Vendas WHERE VendedorId=1 AND substr(DtInclusao,1,4)='2025' ORDER BY DtInclusao LIMIT 1)");
+        }
+
+        var detalhe2025 = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/Details?id=1&ano=2025");
+        var texto2025 = WebUtility.HtmlDecode(detalhe2025.Corpo);
+        Assert.Equal(HttpStatusCode.OK, detalhe2025.Status);
+        Assert.Contains("574.000", texto2025);
+        Assert.Contains("666.666", texto2025);
+        Assert.Contains("92.666", texto2025);
+        Assert.Contains("<dd>4</dd>", texto2025);
+        Assert.DoesNotContain("Venda de demonstração 2026", texto2025);
+        Assert.DoesNotContain("Número do documento", texto2025);
+
+        var detalhe2026 = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/Details?id=1&ano=2026");
+        var texto2026 = WebUtility.HtmlDecode(detalhe2026.Corpo);
+        Assert.Equal(HttpStatusCode.OK, detalhe2026.Status);
+        Assert.Contains("740.000", texto2026);
+        Assert.Contains("23.334", texto2026);
+        Assert.Contains("<dd>5</dd>", texto2026);
+        Assert.DoesNotContain("Venda de demonstração 2025", texto2026);
+
+        var semMeta = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/Details?id=1&ano=2024");
+        Assert.Contains("Meta não definida", WebUtility.HtmlDecode(semMeta.Corpo));
+        Assert.Contains("Nenhuma venda registrada", WebUtility.HtmlDecode(semMeta.Corpo));
+        Assert.Equal(HttpStatusCode.BadRequest, (await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/Details?id=1&ano=9999")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/Details?id=999999&ano=2025")).Status);
+
+        using (var db = AmbienteIntegracao.Abrir(ambiente.NegocioDb))
+        {
+            AmbienteIntegracao.Executar(db, "UPDATE Vendedores SET Situacao='Inativo', DtExclusao='2026-10-10 12:00:00' WHERE Id=6");
+        }
+        var detalheRedistribuido = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/Details?id=1&ano=2025");
+        Assert.Contains("675.000", WebUtility.HtmlDecode(detalheRedistribuido.Corpo));
+        var detalheInativo = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/Details?id=6&ano=2025");
+        Assert.Contains("666.666", WebUtility.HtmlDecode(detalheInativo.Corpo));
+
+        var cadastro = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApi/Details?id=1");
+        var textoCadastro = WebUtility.HtmlDecode(cadastro.Corpo);
+        Assert.Equal(HttpStatusCode.OK, cadastro.Status);
+        Assert.Contains("Ana Costa", textoCadastro);
+        Assert.Contains("11266798528", textoCadastro);
+        Assert.Contains("Data de inclusão", textoCadastro);
+        Assert.DoesNotContain("Data de inclusão</dt><dd>-", textoCadastro);
+        Assert.DoesNotContain("Total vendido", textoCadastro);
+        Assert.Equal(HttpStatusCode.NotFound, (await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApi/Details?id=999999")).Status);
+        var cadastroInativo = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApi/Details?id=6");
+        Assert.Contains("10/10/2026", WebUtility.HtmlDecode(cadastroInativo.Corpo));
+        var token = await TokenAsync(cliente, ambiente.WebApiUrl, "consulta@example.invalid");
+        using var requisicao = new HttpRequestMessage(HttpMethod.Get, ambiente.WebApiUrl + "/api/v1/vendedor/6");
+        requisicao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var resposta = await cliente.SendAsync(requisicao);
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        using var vendedorJson = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync());
+        Assert.Equal("2026-10-10", vendedorJson.RootElement.GetProperty("dtExclusao").GetString());
+        Assert.Equal("Mariana Souza", vendedorJson.RootElement.GetProperty("nomeCompleto").GetString());
+
+        var paginaApi = await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApi");
+        Assert.Matches("data-vendor-action=\"details\" data-id=\"1\"[^>]*>Ana Costa</button>", paginaApi.Corpo);
+        Assert.Matches("data-vendor-action=\"details\" data-id=\"1\"[^>]*title=\"Detalhes\"", paginaApi.Corpo);
+    }
+
     [Fact]
     public async Task ListaDeFotosDeveNaoExporConteudoBinario()
     {
@@ -300,10 +534,21 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
         var healthBody = await health.Content.ReadAsStringAsync();
         Assert.Contains("\"status\":\"ok\"", healthBody);
 
+        var token = await TokenAsync(cliente, ambiente.WebApiUrl, "admin@example.invalid");
+        using (var db = AmbienteIntegracao.Abrir(ambiente.NegocioDb))
+            AmbienteIntegracao.Executar(db, """DROP TABLE "Projecoes";""");
+        using var requisicao = new HttpRequestMessage(HttpMethod.Get, ambiente.WebApiUrl + "/api/v1/projecao");
+        requisicao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        requisicao.Headers.Add("X-Correlation-ID", "erro-sintetico");
+        using var erro = await cliente.SendAsync(requisicao);
+        Assert.Equal(HttpStatusCode.InternalServerError, erro.StatusCode);
+        Assert.Equal("erro-sintetico", Assert.Single(erro.Headers.GetValues("X-Correlation-ID")));
+
         using var metrics = await cliente.GetAsync(ambiente.WebApiUrl + "/metrics");
         Assert.Equal(HttpStatusCode.OK, metrics.StatusCode);
         var metricsBody = await metrics.Content.ReadAsStringAsync();
         Assert.Contains("http_server", metricsBody);
+        Assert.Matches(@"webapi_erros_total\{[^\n]*http_response_status_code=""500""[^\n]*\}\s+1", metricsBody);
     }
 
     private static async Task<string> TokenAsync(HttpClient cliente, string url, string email)

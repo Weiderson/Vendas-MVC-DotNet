@@ -61,6 +61,36 @@ public sealed class VendedorApiController(
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Details(long id)
+    {
+        if (id <= 0)
+            return BadRequest();
+
+        try
+        {
+            var vendedor = await service.ObterPorIdAsync(id, HttpContext.RequestAborted);
+            if (vendedor == null)
+                return NotFound();
+
+            var foto = await service.ObterFotoAsync(id, HttpContext.RequestAborted);
+            if (foto != null)
+                ViewBag.Base64String = $"data:{foto.TipoArquivo};base64,{Convert.ToBase64String(foto.ConteudoArquivo)}";
+            return PartialView(vendedor);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            logger.LogWarning(ex, "Não foi possível autenticar a conta.");
+            return Unauthorized();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidDataException
+            || ex is TaskCanceledException && !HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogError(ex, "Não foi possível carregar os detalhes do vendedor {VendedorId}.", id);
+            return StatusCode(StatusCodes.Status502BadGateway, "Não foi possível carregar os detalhes do vendedor.");
+        }
+    }
+
     [HttpPost]
     [Authorize(Roles = PerfisAcesso.Administrador)]
     [ValidateAntiForgeryToken]

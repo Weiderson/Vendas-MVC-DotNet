@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
 using WebApi.Contracts;
+using WebApi.Infrastructure;
 
 namespace WebApi.Controllers.v1
 {
@@ -37,8 +38,12 @@ namespace WebApi.Controllers.v1
             {
                 var paginaAtual = Math.Max(pagina ?? 1, 1);
                 var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
+                var deslocamento = ((long)paginaAtual - 1) * tamanhoAtual;
+                if (deslocamento > int.MaxValue)
+                    return BadRequest("Página solicitada excede o limite permitido.");
                 consulta = consulta
-                    .Skip((paginaAtual - 1) * tamanhoAtual)
+                    .OrderBy(v => v.Id)
+                    .Skip((int)deslocamento)
                     .Take(tamanhoAtual);
             }
             var vendedores = await consulta.ToListAsync();
@@ -49,17 +54,24 @@ namespace WebApi.Controllers.v1
 
         [HttpGet]
         [Route("{id}")]
-        public async Task<IActionResult> Get(long id)
+        [ProducesResponseType(typeof(VendedorDetalhesResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Get(long id, CancellationToken cancellationToken)
         {
             _logger.LogInformation("Buscando vendedor {VendedorId}.", id);
 
-            var vendedor = await _db.Vendedores.FirstOrDefaultAsync(v => v.Id == id);
+            var vendedor = await _db.Vendedores.AsNoTracking()
+                .FirstOrDefaultAsync(v => v.Id == id, cancellationToken);
 
             if (vendedor == null)
                 return NotFound("Vendedor inexistente.");
 
             _logger.LogInformation("Vendedor {VendedorId} retornado.", id);
-            return Ok(vendedor);
+            return Ok(new VendedorDetalhesResponse(
+                vendedor.Id, vendedor.NomeCompleto, vendedor.DocumentoTipo, vendedor.DocumentoNumero,
+                vendedor.Telefone, vendedor.Relacionamento, vendedor.Situacao, vendedor.Email,
+                DateOnly.FromDateTime(HoraBrasil.ParaBrasil(vendedor.DtInclusao)),
+                vendedor.DtExclusao.HasValue ? DateOnly.FromDateTime(HoraBrasil.ParaBrasil(vendedor.DtExclusao.Value)) : null));
         }
 
 
@@ -75,8 +87,15 @@ namespace WebApi.Controllers.v1
             if (vendedor.DocumentoTipo.Trim().Equals("CPF", StringComparison.OrdinalIgnoreCase)
                 && !Cpf.IsValid(vendedor.DocumentoNumero))
                 return BadRequest("CPF inválido. Informe 11 dígitos ou use o formato 000.000.000-00.");
+            if (!TryNormalizarRelacionamento(vendedor.Relacionamento, out var relacionamento))
+                return BadRequest("O relacionamento deve ser Contratado ou Externo.");
+            if (!TryNormalizarSituacao(vendedor.Situacao, out var situacao))
+                return BadRequest("A situação deve ser Ativo ou Inativo.");
 
             vendedor.Id = null;
+            vendedor.Relacionamento = relacionamento;
+            vendedor.Situacao = situacao;
+            vendedor.DtExclusao = situacao == "Inativo" ? DateTime.UtcNow : null;
 
             await _db.Vendedores.AddAsync(vendedor);
             await _db.SaveChangesAsync();
@@ -97,6 +116,11 @@ namespace WebApi.Controllers.v1
             if (vendedor.DocumentoTipo.Trim().Equals("CPF", StringComparison.OrdinalIgnoreCase)
                 && !Cpf.IsValid(vendedor.DocumentoNumero))
                 return BadRequest("CPF inválido. Informe 11 dígitos ou use o formato 000.000.000-00.");
+            if (!TryNormalizarRelacionamento(vendedor.Relacionamento, out var relacionamento))
+                return BadRequest("O relacionamento deve ser Contratado ou Externo.");
+            var situacao = string.Empty;
+            if (!preservarSituacao && !TryNormalizarSituacao(vendedor.Situacao, out situacao))
+                return BadRequest("A situação deve ser Ativo ou Inativo.");
 
             var vendedorAtual = await _db.Vendedores.FindAsync(vendedor.Id);
             if (vendedorAtual == null)
@@ -106,9 +130,12 @@ namespace WebApi.Controllers.v1
             vendedorAtual.DocumentoTipo = vendedor.DocumentoTipo;
             vendedorAtual.DocumentoNumero = vendedor.DocumentoNumero;
             vendedorAtual.Telefone = vendedor.Telefone;
-            vendedorAtual.Relacionamento = vendedor.Relacionamento;
+            vendedorAtual.Relacionamento = relacionamento;
             if (!preservarSituacao)
-                vendedorAtual.Situacao = vendedor.Situacao;
+            {
+                vendedorAtual.Situacao = situacao;
+                vendedorAtual.DtExclusao = situacao == "Ativo" ? null : vendedorAtual.DtExclusao ?? DateTime.UtcNow;
+            }
             vendedorAtual.Email = vendedor.Email;
             vendedorAtual.DtAlteracao = DateTime.UtcNow;
 
@@ -142,10 +169,12 @@ namespace WebApi.Controllers.v1
             var deveFicarAtivo = request.Ativo.Value;
             var estaAtivo = vendedor.Situacao
                 .Equals("Ativo", StringComparison.OrdinalIgnoreCase);
-            if (deveFicarAtivo == estaAtivo)
+            if (deveFicarAtivo == estaAtivo
+                && (deveFicarAtivo ? vendedor.DtExclusao == null : vendedor.DtExclusao != null)
+                && vendedor.Situacao == (deveFicarAtivo ? "Ativo" : "Inativo"))
                 return NoContent();
 
-            vendedor.DtExclusao = deveFicarAtivo ? null : DateTime.UtcNow;
+            vendedor.DtExclusao = deveFicarAtivo ? null : vendedor.DtExclusao ?? DateTime.UtcNow;
             vendedor.DtAlteracao = DateTime.UtcNow;
             vendedor.Situacao = deveFicarAtivo ? "Ativo" : "Inativo";
             await _db.SaveChangesAsync(cancellationToken);
@@ -172,6 +201,7 @@ namespace WebApi.Controllers.v1
 
             vendedor.DtExclusao = DateTime.UtcNow;
             vendedor.DtAlteracao = DateTime.UtcNow;
+            vendedor.Situacao = "Inativo";
             _db.Vendedores.Update(vendedor);
             await _db.SaveChangesAsync();
 
@@ -179,5 +209,20 @@ namespace WebApi.Controllers.v1
             return Ok();
         }
 
+        private static bool TryNormalizarSituacao(string? valor, out string resultado)
+        {
+            resultado = valor?.Trim().Equals("Ativo", StringComparison.OrdinalIgnoreCase) == true
+                ? "Ativo"
+                : valor?.Trim().Equals("Inativo", StringComparison.OrdinalIgnoreCase) == true ? "Inativo" : string.Empty;
+            return resultado.Length > 0;
+        }
+
+        private static bool TryNormalizarRelacionamento(string? valor, out string resultado)
+        {
+            resultado = valor?.Trim().Equals("Contratado", StringComparison.OrdinalIgnoreCase) == true
+                ? "Contratado"
+                : valor?.Trim().Equals("Externo", StringComparison.OrdinalIgnoreCase) == true ? "Externo" : string.Empty;
+            return resultado.Length > 0;
+        }
     }
 }

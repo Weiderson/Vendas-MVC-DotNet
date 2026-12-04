@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
 
@@ -80,7 +81,15 @@ namespace WebApi.Controllers.v2
                 return Conflict("O vendedor possui fotos e não pode ser excluído fisicamente.");
 
             _db.Vendedores.Entry(vendedor).State = EntityState.Deleted;
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 or 1811 })
+            {
+                _logger.LogWarning(ex, "Vendedor {VendedorId} recebeu registros durante a exclusão.", id);
+                return Conflict("O vendedor possui vendas ou fotos e não pode ser excluído fisicamente.");
+            }
 
             _logger.LogInformation("Vendedor {VendedorId} excluído fisicamente.", id);
             return Ok();

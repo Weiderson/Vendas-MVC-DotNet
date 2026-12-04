@@ -92,6 +92,15 @@ html {
     background-color: #f5faf6;
 }
 
+.sales-details-list .details-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+}
+
+.sales-details-list .details-field dt {
+    white-space: normal;
+}
+
 .listagem-modal .modal-content {
     overflow: hidden;
     border: 1px solid #ddd8ef;
@@ -339,6 +348,16 @@ table.dataTable tbody tr.selected > * {
 .situation-inactive {
     color: #777383;
     text-shadow: 0 0 1px #b4b4b5;
+}
+
+.badge .situation-active,
+.badge .situation-inactive {
+    font-size: 0.65em;
+    vertical-align: middle;
+}
+
+.badge .situation-inactive {
+    color: #b02a37;
 }
 
 

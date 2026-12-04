@@ -19,11 +19,15 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
         int? anoSolicitado = null,
         CancellationToken cancellationToken = default)
     {
+        if (anoSolicitado is < 1000 or > 9998)
+            throw new ArgumentOutOfRangeException(nameof(anoSolicitado), "Informe um ano entre 1000 e 9998.");
+
         var anosComVendas = await _db.Vendas
             .AsNoTracking()
             .Where(venda =>
                 venda.DtExclusao == null &&
-                venda.DtInclusao.Year >= 1)
+                venda.DtInclusao.Year >= 1000 &&
+                venda.DtInclusao.Year <= 9998)
             .Select(venda => venda.DtInclusao.Year)
             .Distinct()
             .OrderByDescending(vendaAno => vendaAno)
@@ -41,9 +45,6 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
             anoSelecionado = anoAtual;
         }
 
-        var quantidadeVendedoresAtivos = await _db.Vendedores
-            .CountAsync(v => v.Situacao == "Ativo", cancellationToken);
-
         var anoTexto = anoSelecionado.ToString(CultureInfo.InvariantCulture);
         var inicioAno = new DateTime(anoSelecionado, 1, 1);
         var inicioProximoAno = inicioAno.AddYears(1);
@@ -54,8 +55,8 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
             .FirstOrDefaultAsync(cancellationToken);
 
         var vendedores = await (
-            from vendedor in _db.Vendedores
-            join venda in _db.Vendas on vendedor.Id equals venda.VendedorId
+            from vendedor in _db.Vendedores.AsNoTracking()
+            join venda in _db.Vendas.AsNoTracking() on vendedor.Id equals venda.VendedorId
             into vendasAgrupadas
             let total = vendasAgrupadas
                 .Where(venda =>
@@ -64,6 +65,8 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
                     venda.DtInclusao < inicioProximoAno)
                 .Sum(venda => venda.Valor)
             let primeiraVenda = vendasAgrupadas
+                .Where(venda => venda.DtExclusao == null)
+                .OrderBy(venda => venda.DtInclusao)
                 .Select(venda => venda.DtInclusao)
                 .FirstOrDefault()
             select new VendedorVM
@@ -96,10 +99,11 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
             }
             else
             {
-                vendedor.Situacao = "Ativo";
+                throw new InvalidDataException($"Situação inválida para o vendedor {vendedor.Id}.");
             }
         }
 
+        var quantidadeVendedoresAtivos = vendedores.Count(v => v.Situacao == "Ativo");
         var quantidadeVendedoresPlanejada = vendedores.Count(vendedor =>
             vendedor.DtInclusao.HasValue &&
             vendedor.DtInclusao.Value.Year <= anoSelecionado &&
@@ -152,7 +156,7 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
         {
             Vendedores = vendedoresParaGrid,
             TotalVendasAtivas = vendedoresAtivos.Sum(vendedor => vendedor.ValorTotal),
-            Projecao = Convert.ToInt32(projecao),
+            Projecao = projecao,
             QuantidadeVendedoresAtivos = quantidadeVendedoresAtivos,
             ProjecaoIndividual = projecaoIndividual,
             ProjecaoIndividualOriginal = projecaoIndividualOriginal,

@@ -1,11 +1,7 @@
 using System.Globalization;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Identity;
 using Newtonsoft.Json;
-using WebApp.Models;
 using WebApp.ViewModels;
 using WebApp.Model;
 
@@ -13,23 +9,13 @@ namespace WebApp.Services;
 
 public sealed class VendaApiService : IVendaApiService
 {
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IJwtTokenService _jwtTokenService;
-    private readonly UserManager<Users> _userManager;
-    private readonly ClaimsPrincipal _user;
+    private readonly WebApiClientFactory _clientFactory;
     private readonly JsonSerializerSettings _serializerSettings;
 
     public VendaApiService(
-        IHttpClientFactory httpClientFactory,
-        IJwtTokenService jwtTokenService,
-        UserManager<Users> userManager,
-        IHttpContextAccessor httpContextAccessor)
+        WebApiClientFactory clientFactory)
     {
-        _httpClientFactory = httpClientFactory;
-        _jwtTokenService = jwtTokenService;
-        _userManager = userManager;
-        _user = httpContextAccessor.HttpContext?.User
-            ?? throw new InvalidOperationException("The HTTP context is not available.");
+        _clientFactory = clientFactory;
         _serializerSettings = new JsonSerializerSettings
         {
             NullValueHandling = NullValueHandling.Ignore,
@@ -40,22 +26,7 @@ public sealed class VendaApiService : IVendaApiService
     public async Task<IReadOnlyList<VendaVM>> ObterVendasAsync(
         CancellationToken cancellationToken = default)
     {
-        var userId = _user.FindFirstValue(ClaimTypes.NameIdentifier);
-        var user = userId == null
-            ? null
-            : await _userManager.FindByIdAsync(userId);
-
-        if (user == null)
-        {
-            throw new UnauthorizedAccessException("The authenticated user was not found.");
-        }
-
-        var token = await _jwtTokenService.CreateTokenAsync(user);
-        using var client = _httpClientFactory.CreateClient(WebApiClientSettings.ClientName);
-        client.DefaultRequestHeaders.Accept.Add(
-            new MediaTypeWithQualityHeaderValue("application/json"));
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        using var client = await _clientFactory.CreateAsync();
 
         using var response = await client.GetAsync("api/v1/venda", cancellationToken);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
@@ -97,7 +68,7 @@ public sealed class VendaApiService : IVendaApiService
     public async Task<IReadOnlyList<VendedorVendaOptionVM>> ObterVendedoresAtivosAsync(
         CancellationToken cancellationToken = default)
     {
-        var client = await CreateAuthenticatedClientAsync(cancellationToken);
+        var client = await _clientFactory.CreateAsync();
         using (client)
         {
             using var response = await client.GetAsync("api/v1/vendedor", cancellationToken);
@@ -114,11 +85,12 @@ public sealed class VendaApiService : IVendaApiService
                 result,
                 _serializerSettings);
 
-            return vendedores?
+            if (vendedores == null)
+                throw new InvalidDataException("A API retornou uma lista de vendedores inválida.");
+            return vendedores
                 .Where(vendedor => vendedor.Id.HasValue)
                 .OrderBy(vendedor => vendedor.NomeCompleto)
-                .ToList()
-                ?? [];
+                .ToList();
         }
     }
 
@@ -126,7 +98,7 @@ public sealed class VendaApiService : IVendaApiService
         Venda venda,
         CancellationToken cancellationToken = default)
     {
-        var client = await CreateAuthenticatedClientAsync(cancellationToken);
+        var client = await _clientFactory.CreateAsync();
         using (client)
         using (var response = await client.PostAsJsonAsync("api/v1/venda", venda, cancellationToken))
         {
@@ -138,7 +110,7 @@ public sealed class VendaApiService : IVendaApiService
         Venda venda,
         CancellationToken cancellationToken = default)
     {
-        var client = await CreateAuthenticatedClientAsync(cancellationToken);
+        var client = await _clientFactory.CreateAsync();
         using (client)
         using (var response = await client.PutAsJsonAsync("api/v1/venda", venda, cancellationToken))
         {
@@ -150,34 +122,12 @@ public sealed class VendaApiService : IVendaApiService
         long id,
         CancellationToken cancellationToken = default)
     {
-        var client = await CreateAuthenticatedClientAsync(cancellationToken);
+        var client = await _clientFactory.CreateAsync();
         using (client)
         using (var response = await client.DeleteAsync($"api/v1/venda/{id}", cancellationToken))
         {
             await EnsureMutationSuccessAsync(response, "excluir", cancellationToken);
         }
-    }
-
-    private async Task<HttpClient> CreateAuthenticatedClientAsync(
-        CancellationToken cancellationToken)
-    {
-        var userId = _user.FindFirstValue(ClaimTypes.NameIdentifier);
-        var user = userId == null
-            ? null
-            : await _userManager.FindByIdAsync(userId);
-
-        if (user == null)
-        {
-            throw new UnauthorizedAccessException("The authenticated user was not found.");
-        }
-
-        var token = await _jwtTokenService.CreateTokenAsync(user);
-        var client = _httpClientFactory.CreateClient(WebApiClientSettings.ClientName);
-        client.DefaultRequestHeaders.Accept.Add(
-            new MediaTypeWithQualityHeaderValue("application/json"));
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token.AccessToken);
-        return client;
     }
 
     private static async Task EnsureMutationSuccessAsync(

@@ -52,6 +52,14 @@ var jwtAudience = builder.Configuration["Jwt:Audience"]
 var configuredJwtKey = builder.Configuration["Jwt:SigningKey"]
     ?? throw new InvalidOperationException(
         "Configure Jwt:SigningKey using User Secrets or an environment variable.");
+var internalApiKey = builder.Configuration["InternalApi:Key"];
+var internalApiKeyBytes = new byte[32];
+if (string.IsNullOrWhiteSpace(internalApiKey)
+    || !Convert.TryFromBase64String(internalApiKey, internalApiKeyBytes, out var internalApiKeyLength)
+    || internalApiKeyLength != internalApiKeyBytes.Length)
+{
+    throw new InvalidOperationException("Configure InternalApi:Key com uma chave Base64 de 32 bytes.");
+}
 
 byte[] jwtKeyBytes;
 try
@@ -173,11 +181,13 @@ builder.Services.AddHttpClient("WebAppIdentity", client =>
 {
     client.BaseAddress = webAppBaseUri;
     client.Timeout = TimeSpan.FromSeconds(15);
-});
+    client.DefaultRequestHeaders.Add("X-Internal-Api-Key", Convert.ToBase64String(internalApiKeyBytes));
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHttpClient("WebAppAuthorization", client =>
 {
     client.BaseAddress = webAppBaseUri;
     client.Timeout = TimeSpan.FromSeconds(15);
+    client.DefaultRequestHeaders.Add("X-Internal-Api-Key", Convert.ToBase64String(internalApiKeyBytes));
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 builder.Services
@@ -228,7 +238,8 @@ builder.Services.AddAuthorization();
 var localConnectionString = builder.Configuration.GetConnectionString("LocalDatabase")
     ?? throw new InvalidOperationException("Connection string 'LocalDatabase' was not found.");
 var localConnection = new SqliteConnectionStringBuilder(localConnectionString);
-localConnection.DataSource = Path.Combine(builder.Environment.ContentRootPath, localConnection.DataSource);
+localConnection.DataSource = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, localConnection.DataSource));
+localConnection.ForeignKeys = true;
 
 // The SQLite context keeps the API's business database isolated from Identity data.
 builder.Services.AddDbContext<SqliteContext>(options =>
@@ -249,6 +260,43 @@ var errosMetricas = observabilidade.Meter.CreateCounter<long>(
     unit: "{erro}",
     description: "Quantidade de respostas HTTP com status 400 ou superior.");
 
+app.Use(async (context, next) =>
+{
+    var correlationId = context.Request.Headers["X-Correlation-ID"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(correlationId))
+        correlationId = Guid.NewGuid().ToString("N");
+    context.TraceIdentifier = correlationId;
+    var inicio = Stopwatch.GetTimestamp();
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Correlation-ID"] = correlationId;
+        var duracao = Stopwatch.GetElapsedTime(inicio);
+        context.Response.Headers["Server-Timing"] = $"app;dur={duracao.TotalMilliseconds:0}";
+        return Task.CompletedTask;
+    });
+    using var atividade = observabilidade.ActivitySource.StartActivity(
+        $"{context.Request.Method} {context.Request.Path}");
+    atividade?.SetTag("http.request.method", context.Request.Method);
+    atividade?.SetTag("url.path", context.Request.Path.Value);
+    try
+    {
+        await next();
+    }
+    finally
+    {
+        var tags = new TagList
+        {
+            { "http.request.method", context.Request.Method },
+            { "http.response.status_code", context.Response.StatusCode }
+        };
+        requisicoesMetricas.Add(1, tags);
+        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+            errosMetricas.Add(1, tags);
+        atividade?.SetTag("http.response.status_code", context.Response.StatusCode);
+    }
+});
+app.UseExceptionHandler();
+
 var confiarProxy = builder.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders");
 if (!builder.Environment.IsDevelopment() && confiarProxy)
 {
@@ -262,7 +310,7 @@ if (!builder.Environment.IsDevelopment() && confiarProxy)
         ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
         ForwardLimit = 1
     };
-    forwardedOptions.KnownNetworks.Clear();
+    forwardedOptions.KnownIPNetworks.Clear();
     forwardedOptions.KnownProxies.Clear();
     foreach (var proxy in proxys)
     {
@@ -343,39 +391,6 @@ app.UseStatusCodePages(async statusContext =>
     statusContext.HttpContext.Response.ContentType = "application/json";
     await statusContext.HttpContext.Response.WriteAsJsonAsync(new { message });
 });
-app.Use(async (context, next) =>
-{
-    var correlationId = context.Request.Headers["X-Correlation-ID"].FirstOrDefault();
-    if (string.IsNullOrWhiteSpace(correlationId))
-        correlationId = Guid.NewGuid().ToString("N");
-    context.TraceIdentifier = correlationId;
-    context.Response.Headers["X-Correlation-ID"] = correlationId;
-    var inicio = Stopwatch.GetTimestamp();
-    using var atividade = observabilidade.ActivitySource.StartActivity(
-        $"{context.Request.Method} {context.Request.Path}");
-    atividade?.SetTag("http.request.method", context.Request.Method);
-    atividade?.SetTag("url.path", context.Request.Path.Value);
-    try
-    {
-        await next();
-    }
-    finally
-    {
-        var duracao = Stopwatch.GetElapsedTime(inicio);
-        var tags = new TagList
-        {
-            { "http.request.method", context.Request.Method },
-            { "http.response.status_code", context.Response.StatusCode }
-        };
-        requisicoesMetricas.Add(1, tags);
-        if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
-            errosMetricas.Add(1, tags);
-        atividade?.SetTag("http.response.status_code", context.Response.StatusCode);
-            if (!context.Response.HasStarted)
-                context.Response.Headers["Server-Timing"] = $"app;dur={duracao.TotalMilliseconds:0}";
-    }
-});
-
 app.UseAuthentication();
 app.Use(async (context, next) =>
 {
@@ -404,6 +419,14 @@ app.Use(async (context, next) =>
         using var client = context.RequestServices.GetRequiredService<IHttpClientFactory>()
             .CreateClient("WebAppAuthorization");
         using var response = await client.SendAsync(request, context.RequestAborted);
+        if (response.Headers.TryGetValues("X-Internal-Auth-Failed", out var erros)
+            && erros.Contains("true", StringComparer.OrdinalIgnoreCase))
+        {
+            app.Logger.LogError("O WebApp rejeitou a autenticação interna da API.");
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await context.Response.WriteAsJsonAsync(new { message = "O serviço está indisponível no momento." });
+            return;
+        }
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             context.Response.StatusCode = (int)response.StatusCode;
@@ -452,8 +475,6 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseAuthorization();
-app.UseExceptionHandler();
-
 app.MapControllers();
 
 app.Run();

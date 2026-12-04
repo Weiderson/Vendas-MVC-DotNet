@@ -1,12 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
 using WebApp.Models;
 using WebApp.Services;
 using WebApp.ViewModels;
@@ -17,35 +14,32 @@ namespace WebApp.Controllers
     public class VendedorAppController : Controller
     {
         private readonly Data.AppContext _db;
-        private readonly UserManager<Users> _userManager;
-        private readonly IJwtTokenService _jwtTokenService;
-        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly WebApiClientFactory _clientFactory;
         private readonly ILogger<VendedorAppController> _logger;
         private readonly IPainelVendedoresService _painelVendedoresService;
 
         public VendedorAppController(
             Data.AppContext db,
-            UserManager<Users> userManager,
-            IJwtTokenService jwtTokenService,
-            IHttpClientFactory httpClientFactory,
+            WebApiClientFactory clientFactory,
             ILogger<VendedorAppController> logger,
             IPainelVendedoresService painelVendedoresService)
         {
             _db = db;
-            _userManager = userManager;
-            _jwtTokenService = jwtTokenService;
-            _httpClientFactory = httpClientFactory;
+            _clientFactory = clientFactory;
             _logger = logger;
             _painelVendedoresService = painelVendedoresService;
         }
 
         public async Task<IActionResult> Index(bool incluirInativos = false, int? ano = null)
         {
+            if (ano is < 1000 or > 9998)
+                return BadRequest("Informe um ano entre 1000 e 9998.");
             var painel = await _painelVendedoresService.ObterAsync(
                 incluirInativos, ano, HttpContext.RequestAborted);
             ViewData["totalvenda"] = string.Format(new CultureInfo("pt-BR", false), "{0:c0}", painel.TotalVendasAtivas);
             ViewData["totalvendaNumerico"] = painel.TotalVendasAtivas;
             ViewData["projecao"] = painel.Projecao;
+            ViewData["projecaoIndividual"] = painel.ProjecaoIndividual;
             ViewData["qtdvendedores"] = painel.QuantidadeVendedoresAtivos;
             ViewData["qtdvendedoresPlanejada"] = painel.QuantidadeVendedoresPlanejada;
             ViewData["projecaoIndividualOriginal"] = painel.ProjecaoIndividualOriginal;
@@ -57,38 +51,31 @@ namespace WebApp.Controllers
             return View(painel.Vendedores);
         }
 
-        public async Task<IActionResult> Details(long? id)
+        public async Task<IActionResult> Details(long? id, int? ano)
         {
-            if (id == null)
+            if (id is null or <= 0)
                 return NotFound();
+            if (ano is < 1000 or > 9998)
+                return BadRequest("Informe um ano entre 1000 e 9998.");
 
-            Vendedor? vendedor = await _db.Vendedores.FindAsync(id);
+            var cancellationToken = HttpContext.RequestAborted;
+            var painel = await _painelVendedoresService.ObterAsync(true, ano, cancellationToken);
+            var vendedor = painel.Vendedores.FirstOrDefault(v => v.Id == id);
             if (vendedor == null)
                 return NotFound();
 
-            if (vendedor.DtInclusao.Kind != DateTimeKind.Unspecified)
-                vendedor.DtInclusao = HoraBrasil.Converter(vendedor.DtInclusao);
-            if (vendedor.DtExclusao.HasValue)
-            {
-                var exclusao = vendedor.DtExclusao.Value;
-                vendedor.DtExclusao = HoraBrasil.Converter(exclusao);
-            }
-
-            if (!vendedor.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase)
-                && !vendedor.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase))
-            {
-                vendedor.Situacao = vendedor.DtExclusao.HasValue
-                    ? "Inativo"
-                    : "Ativo";
-            }
-
-            var totalVendas = await _db.Vendas
-                .Where(v => v.VendedorId == vendedor.Id && v.DtExclusao == null)
-                .SumAsync(v => (decimal?)v.Valor) ?? 0m;
-            vendedor.ValorTotal = totalVendas.ToString("C0", CultureInfo.GetCultureInfo("pt-BR"));
+            var inicioAno = new DateTime(painel.AnoSelecionado, 1, 1);
+            var fimAno = inicioAno.AddYears(1);
+            var vendas = await _db.Vendas.AsNoTracking()
+                .Where(v => v.VendedorId == id && v.DtExclusao == null &&
+                    v.DtInclusao >= inicioAno && v.DtInclusao < fimAno)
+                .OrderByDescending(v => v.DtInclusao)
+                .ThenByDescending(v => v.Id)
+                .ToListAsync(cancellationToken);
 
             Foto? foto = await _db.Fotos
-                .FirstOrDefaultAsync(f => f.VendedorId == id, CancellationToken.None);
+                .AsNoTracking()
+                .FirstOrDefaultAsync(f => f.VendedorId == id, cancellationToken);
 
             if (foto != null)
             {
@@ -105,7 +92,13 @@ namespace WebApp.Controllers
                         Convert.ToBase64String(foto.ConteudoArquivo);
                 }
             }
-            return PartialView(@"~/Views/VendedorApp/Details.cshtml", vendedor);
+            return PartialView(@"~/Views/VendedorApp/Details.cshtml", new DetalhesVendasVendedorViewModel
+            {
+                Vendedor = vendedor,
+                Ano = painel.AnoSelecionado,
+                ProjecaoAnual = painel.Projecao,
+                Vendas = vendas
+            });
         }
 
         [HttpPost]
@@ -130,6 +123,8 @@ namespace WebApp.Controllers
             int ano,
             bool incluirInativos = false)
         {
+            if (ano is < 1000 or > 9998)
+                return BadRequest("Informe um ano entre 1000 e 9998.");
             var painel = await _painelVendedoresService.ObterAsync(
                 incluirInativos, ano, HttpContext.RequestAborted);
             var cultura = CultureInfo.GetCultureInfo("pt-BR");
@@ -170,18 +165,20 @@ namespace WebApp.Controllers
             bool incluirInativos,
             int? ano)
         {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var user = userId == null ? null : await _userManager.FindByIdAsync(userId);
-            if (user == null)
+            if (ano is < 1000 or > 9998)
+                return BadRequest("Informe um ano entre 1000 e 9998.");
+            HttpClient client;
+            try
+            {
+                client = await _clientFactory.CreateAsync();
+            }
+            catch (UnauthorizedAccessException)
+            {
                 return Unauthorized();
+            }
 
-            var token = await _jwtTokenService.CreateTokenAsync(user);
-            using var client = _httpClientFactory.CreateClient(WebApiClientSettings.ClientName);
+            using var clientScope = client;
             client.Timeout = TimeSpan.FromSeconds(15);
-            client.DefaultRequestHeaders.Accept.Add(
-                new MediaTypeWithQualityHeaderValue("application/json"));
-            client.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Bearer", token.AccessToken);
 
             HttpResponseMessage response;
             try

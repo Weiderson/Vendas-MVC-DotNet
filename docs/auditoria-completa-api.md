@@ -4,6 +4,34 @@ Auditoria completa atualizada · 3 de dezembro de 2026
 
 Revisão pós-correções de segurança, autorização, integridade, desempenho, disponibilidade, contratos, datas, testes e operação.
 
+## Atualização das correções · 4 de dezembro de 2026
+
+Esta atualização complementa a auditoria histórica abaixo; quando houver divergência,
+considere as informações desta seção para a versão atual.
+
+- Projetos e ferramenta de migração atualizados para .NET 10.
+- Situação e relacionamento de vendedores são validados; alterações de situação
+  mantêm a data de exclusão consistente. O relacionamento aceita Contratado ou Externo.
+- A migração SQLite adiciona chaves estrangeiras para vendas e fotos e índice único
+  de foto por vendedor. A inicialização é interrompida para revisão se forem encontrados
+  órfãos, fotos duplicadas ou alterações incompatíveis no esquema.
+- As dimensões de imagens são verificadas antes da decodificação completa.
+- As métricas registram o status final das respostas, inclusive erros não tratados.
+- Após a gravação de uma venda, uma falha ao atualizar a lista é informada sem
+  apresentar a operação concluída como malsucedida.
+- Datas cadastrais são exibidas no horário de Brasília; valores antigos sem fuso
+  são interpretados como UTC, sem conversão dos dados armazenados.
+- O README foi atualizado, inclusive com o aviso de backup antes da migração.
+
+**Validação:** as telas foram verificadas em ambiente isolado, inclusive em formato
+móvel. A migração foi executada em uma cópia do banco, preservando os dados e as
+sequências, com integridade e vínculos verificados. No banco em uso, a migração de
+esquema ainda será aplicada na próxima inicialização da API atualizada. A suíte
+completa em .NET 10 passou com **65 testes aprovados**, sem falhas ou testes ignorados.
+
+**Ressalvas:** a paginação do detalhe de vendas continua para avaliação com volume
+representativo; permanecem necessárias medições de carga e validações de produção.
+
 ## Resultado executivo
 
 **Status atual: aprovado com ressalvas operacionais.**
@@ -129,6 +157,7 @@ Os testes cobrem lógica e integração local, não exploração real de rede, p
 
 ### Autenticação e segurança
 
+- [Configuração das chaves JWT e interna](configuracao-chaves.md) — explicação e configuração necessárias para a comunicação entre os serviços.
 - [Como testar a API com JWT](testar-api-com-jwt.md)
 - [Bloqueio de login e proteção contra tentativas repetidas](revisao-bloqueio-lockout-autenticacao.md)
 

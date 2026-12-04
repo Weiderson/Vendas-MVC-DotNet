@@ -18,7 +18,7 @@ public sealed class VendedorApiInput
     [Required, StringLength(50)]
     public string Telefone { get; set; } = string.Empty;
 
-    [Required, StringLength(50)]
+    [Required, RegularExpression("Contratado|Externo", ErrorMessage = "Selecione Contratado ou Externo.")]
     public string Relacionamento { get; set; } = string.Empty;
 
     [Required, EmailAddress, StringLength(100)]

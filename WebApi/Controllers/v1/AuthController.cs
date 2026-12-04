@@ -61,6 +61,15 @@ public sealed class AuthController : ControllerBase
 
         using (response)
         {
+            if (response.Headers.TryGetValues("X-Internal-Auth-Failed", out var erros)
+                && erros.Contains("true", StringComparer.OrdinalIgnoreCase))
+            {
+                _logger.LogError("O WebApp rejeitou a autenticação interna da API.");
+                return Problem(
+                    title: "O serviço de autenticação está indisponível.",
+                    statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 return Unauthorized(new { message = "E-mail, senha ou confirmação de conta inválidos." });

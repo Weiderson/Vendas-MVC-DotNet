@@ -85,6 +85,7 @@ internal sealed class AmbienteIntegracao : IAsyncDisposable
         {
             ["ASPNETCORE_ENVIRONMENT"] = "Development",
             ["Jwt__SigningKey"] = Convert.ToBase64String(Encoding.UTF8.GetBytes("synthetic-integration-key-at-least-32-bytes")),
+            ["InternalApi__Key"] = Convert.ToBase64String(Encoding.UTF8.GetBytes("synthetic-internal-key-32-bytes!")),
             ["ConnectionStrings__LocalUsersDatabase"] = $"Data Source={UsuariosDb}",
             ["ConnectionStrings__LocalDatabase"] = $"Data Source={NegocioDb}",
             ["WebApi__BaseUrl"] = WebApiUrl + "/",
@@ -101,7 +102,7 @@ internal sealed class AmbienteIntegracao : IAsyncDisposable
         };
     }
 
-    public async Task IniciarAsync(bool configurarAdministrador = true)
+    public async Task IniciarAsync(bool configurarAdministrador = true, bool apiComChaveDiferente = false)
     {
         var inicial = await ConfigurarAdministradorAsync("");
         Assert.Equal(1, inicial.Codigo);
@@ -130,29 +131,55 @@ internal sealed class AmbienteIntegracao : IAsyncDisposable
             Assert.True(resultado.Codigo == 0, resultado.Saida);
         }
         await IniciarServidorAsync(projetos.WebAppDll, "WebApp", WebAppUrl, "/Account/Login");
-        await IniciarServidorAsync(projetos.WebApiDll, "WebApi", WebApiUrl, "/swagger/v1/swagger.json");
+        await IniciarServidorAsync(projetos.WebApiDll, "WebApi", WebApiUrl, "/swagger/v1/swagger.json",
+            apiComChaveDiferente ? Convert.ToBase64String(new byte[32]) : null);
     }
 
-    public Task<ResultadoProcesso> ConfigurarAdministradorAsync(string email) =>
-        Processo.ExecutarAsync(Path.Combine(projetos.Raiz, "WebApp"), ambiente, email + "\n",
+    public Task<ResultadoProcesso> ConfigurarAdministradorAsync(string email, string? chaveInterna = null)
+    {
+        var variaveis = new Dictionary<string, string>(ambiente);
+        if (chaveInterna != null)
+            variaveis["InternalApi__Key"] = chaveInterna;
+        return Processo.ExecutarAsync(Path.Combine(projetos.Raiz, "WebApp"), variaveis, email + "\n",
             TimeSpan.FromSeconds(60), projetos.WebAppDll, "--configurar-administrador");
+    }
 
-    public async Task<ResultadoProcesso> IniciarApiLegadaAsync(string banco)
+    public async Task<ResultadoProcesso> IniciarApiLegadaAsync(string banco, string? chaveInterna = null)
     {
         var variaveis = new Dictionary<string, string>(ambiente)
         {
             ["ConnectionStrings__LocalDatabase"] = $"Data Source={banco}",
             ["ASPNETCORE_URLS"] = $"http://127.0.0.1:{PortaLivre()}"
         };
+        if (chaveInterna != null)
+            variaveis["InternalApi__Key"] = chaveInterna;
         return await Processo.ExecutarAsync(Path.Combine(projetos.Raiz, "WebApi"), variaveis, null,
             TimeSpan.FromSeconds(30), projetos.WebApiDll);
     }
 
     public async Task PararWebAppAsync() => await servidores[0].PararAsync();
 
-    private async Task IniciarServidorAsync(string dll, string projeto, string url, string sonda)
+    public async Task IniciarWebAppComProxyAsync(string proxy)
+    {
+        var variaveis = new Dictionary<string, string>(ambiente)
+        {
+            ["ASPNETCORE_ENVIRONMENT"] = "Production",
+            ["ASPNETCORE_URLS"] = WebAppUrl,
+            ["ASPNETCORE_HTTPS_PORT"] = "443",
+            ["WebApi__BaseUrl"] = "https://127.0.0.1:443/",
+            ["Proxy__TrustForwardedHeaders"] = "true",
+            ["Proxy__KnownProxies__0"] = proxy
+        };
+        var servidor = new Servidor(Path.Combine(projetos.Raiz, "WebApp"), variaveis, projetos.WebAppDll);
+        servidores.Add(servidor);
+        await servidor.AguardarAsync(WebAppUrl + "/Account/Login", aceitaRedirecionamento: true);
+    }
+
+    private async Task IniciarServidorAsync(string dll, string projeto, string url, string sonda, string? chaveInterna = null)
     {
         var variaveis = new Dictionary<string, string>(ambiente) { ["ASPNETCORE_URLS"] = url };
+        if (chaveInterna != null)
+            variaveis["InternalApi__Key"] = chaveInterna;
         var servidor = new Servidor(Path.Combine(projetos.Raiz, projeto), variaveis, dll);
         servidores.Add(servidor);
         await servidor.AguardarAsync(url + sonda);
@@ -277,9 +304,10 @@ internal sealed class Servidor
         erro = processo.StandardError.ReadToEndAsync();
     }
 
-    public async Task AguardarAsync(string url)
+    public async Task AguardarAsync(string url, bool aceitaRedirecionamento = false)
     {
-        using var cliente = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        using var cliente = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        { Timeout = TimeSpan.FromSeconds(5) };
         for (var tentativa = 0; tentativa < 120; tentativa++)
         {
             if (processo.HasExited)
@@ -287,7 +315,8 @@ internal sealed class Servidor
             try
             {
                 using var resposta = await cliente.GetAsync(url);
-                if (resposta.IsSuccessStatusCode)
+                if (resposta.IsSuccessStatusCode || aceitaRedirecionamento
+                    && (int)resposta.StatusCode is >= 300 and < 400)
                     return;
             }
             catch (HttpRequestException) { }

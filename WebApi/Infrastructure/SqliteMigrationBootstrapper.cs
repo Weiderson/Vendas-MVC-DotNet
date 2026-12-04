@@ -42,6 +42,12 @@ public static class SqliteMigrationBootstrapper
                     throw new InvalidOperationException(
                         "Há metas duplicadas por ano. Faça um backup e revise as duplicatas antes de iniciar a API.");
             }
+            if (existingTables.Contains("Fotos") && existingTables.Contains("Vendas")
+                && existingTables.Contains("Vendedores")
+                && !appliedMigrations.Contains("20261204120000_VinculosVendedor"))
+            {
+                ValidateRelationshipMigration(context.Database.GetDbConnection());
+            }
             if (appliedMigrations.Length == 0)
             {
                 if (existingTables.Count > 0)
@@ -57,6 +63,35 @@ public static class SqliteMigrationBootstrapper
 
         context.Database.Migrate();
         NormalizeSellerSituations(context);
+    }
+
+    private static void ValidateRelationshipMigration(DbConnection connection)
+    {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT 1 WHERE
+                    EXISTS (SELECT 1 FROM "Fotos" f LEFT JOIN "Vendedores" v ON v."Id" = f."VendedorId" WHERE v."Id" IS NULL)
+                    OR EXISTS (SELECT 1 FROM "Vendas" s LEFT JOIN "Vendedores" v ON v."Id" = s."VendedorId" WHERE v."Id" IS NULL)
+                    OR EXISTS (SELECT 1 FROM "Fotos" GROUP BY "VendedorId" HAVING COUNT(*) > 1)
+                    OR EXISTS (SELECT 1 FROM sqlite_master WHERE tbl_name IN ('Fotos', 'Vendas')
+                               AND type IN ('index', 'trigger') AND sql IS NOT NULL);
+                """;
+            if (command.ExecuteScalar() != null)
+                throw new InvalidOperationException(
+                    "A migração de vínculos exige revisão: há registros órfãos, fotos duplicadas ou índices/gatilhos personalizados. Faça backup e revise o banco antes de iniciar.");
+
+            foreach (var table in new[] { "Fotos", "Vendas" })
+            {
+                using var columnsCommand = connection.CreateCommand();
+                columnsCommand.CommandText = $"PRAGMA table_info(\"{table}\");";
+                using var reader = columnsCommand.ExecuteReader();
+                var columns = new List<string>();
+                while (reader.Read())
+                    columns.Add(reader.GetString(1));
+                if (!columns.SequenceEqual(ExistingSchemaColumns[table], StringComparer.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(
+                        $"A tabela '{table}' possui um esquema diferente do esperado. Faça backup e revise antes de iniciar.");
+            }
     }
 
     private static void NormalizeSellerSituations(SqliteContext context)

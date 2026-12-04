@@ -107,9 +107,7 @@ namespace WebApp.Controllers
                 await _vendaApiService.CriarVendaAsync(
                     venda,
                     HttpContext.RequestAborted);
-                var vendas = await _vendaApiService.ObterVendasAsync(
-                    HttpContext.RequestAborted);
-                return Json(ToSaleRows(vendas));
+                return await AtualizarListaAposOperacaoAsync();
             }
             catch (HttpRequestException ex)
             {
@@ -118,7 +116,14 @@ namespace WebApp.Controllers
                     ex.StatusCode == HttpStatusCode.BadRequest
                         ? StatusCodes.Status400BadRequest
                         : StatusCodes.Status502BadGateway,
-                    new { message = ex.Message });
+                    new { message = ex.StatusCode == HttpStatusCode.BadRequest
+                        ? ex.Message : "Não foi possível confirmar o cadastro. Confira a lista antes de tentar novamente." });
+            }
+            catch (TaskCanceledException ex) when (!HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "Não foi possível confirmar o cadastro da venda.");
+                return StatusCode(StatusCodes.Status504GatewayTimeout,
+                    new { message = "Não foi possível confirmar o cadastro. Confira a lista antes de tentar novamente." });
             }
         }
 
@@ -137,9 +142,7 @@ namespace WebApp.Controllers
                 await _vendaApiService.AtualizarVendaAsync(
                     venda,
                     HttpContext.RequestAborted);
-                var vendas = await _vendaApiService.ObterVendasAsync(
-                    HttpContext.RequestAborted);
-                return Json(ToSaleRows(vendas));
+                return await AtualizarListaAposOperacaoAsync();
             }
             catch (HttpRequestException ex)
             {
@@ -162,9 +165,7 @@ namespace WebApp.Controllers
                 await _vendaApiService.ExcluirVendaAsync(
                     id,
                     HttpContext.RequestAborted);
-                var vendas = await _vendaApiService.ObterVendasAsync(
-                    HttpContext.RequestAborted);
-                return Json(ToSaleRows(vendas));
+                return await AtualizarListaAposOperacaoAsync();
             }
             catch (HttpRequestException ex)
             {
@@ -172,6 +173,25 @@ namespace WebApp.Controllers
                 return StatusCode(
                     StatusCodes.Status502BadGateway,
                     new { message = ex.Message });
+            }
+        }
+
+        private async Task<IActionResult> AtualizarListaAposOperacaoAsync()
+        {
+            try
+            {
+                var vendas = await _vendaApiService.ObterVendasAsync(HttpContext.RequestAborted);
+                return Json(ToSaleRows(vendas));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException or InvalidDataException or JsonException
+                || ex is TaskCanceledException && !HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "A operação foi concluída, mas a lista de vendas não foi atualizada.");
+                return Json(new
+                {
+                    operacaoConcluida = true,
+                    message = "A operação foi concluída, mas a lista não pôde ser atualizada. Recarregue a página."
+                });
             }
         }
 

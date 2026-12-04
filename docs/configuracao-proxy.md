@@ -13,7 +13,7 @@ Essa arquitetura reduz a exposição do JWT ao navegador.
 
 ## Proxy reverso
 
-Quando o WebApp estiver atrás de Nginx, IIS, balanceador ou plataforma de hospedagem, configure os proxies conhecidos em `Proxy:KnownProxies`.
+Quando o WebApp ou a WebApi estiver atrás de Nginx, IIS, balanceador ou plataforma de hospedagem, habilite e configure os proxies conhecidos no respectivo serviço. Fora de Development, os cabeçalhos encaminhados só são processados quando `Proxy:TrustForwardedHeaders` está habilitado e há ao menos um proxy conhecido.
 
 ```json
 {
@@ -27,6 +27,8 @@ Quando o WebApp estiver atrás de Nginx, IIS, balanceador ou plataforma de hospe
 ```
 
 O sistema aceita os cabeçalhos `X-Forwarded-For` e `X-Forwarded-Proto` somente de proxies conhecidos e limita a cadeia a um salto.
+
+A WebApi autentica suas chamadas para as rotas internas do WebApp com `InternalApi:Key`. Configure a mesma chave Base64 de 32 bytes nos dois serviços, distinta da chave JWT, sem colocá-la no repositório. Use HTTPS fora de Development e restrinja o acesso às rotas internas na rede.
 
 ## HTTPS em produção
 

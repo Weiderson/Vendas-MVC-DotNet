@@ -30,13 +30,17 @@ namespace WebApi.Controllers.v1
             [FromQuery] int? tamanhoPagina = null)
         {
             _logger.LogInformation("Buscando projeções.");
-            var consulta = _db.Projecoes.AsNoTracking();
+            var consulta = _db.Projecoes.AsNoTracking().Where(p => p.DtExclusao == null);
             if (pagina.HasValue || tamanhoPagina.HasValue)
             {
                 var paginaAtual = Math.Max(pagina ?? 1, 1);
                 var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
+                var deslocamento = ((long)paginaAtual - 1) * tamanhoAtual;
+                if (deslocamento > int.MaxValue)
+                    return BadRequest("Página solicitada excede o limite permitido.");
                 consulta = consulta
-                    .Skip((paginaAtual - 1) * tamanhoAtual)
+                    .OrderBy(p => p.Id)
+                    .Skip((int)deslocamento)
                     .Take(tamanhoAtual);
             }
             var projecoes = await consulta.ToListAsync();
@@ -51,7 +55,7 @@ namespace WebApi.Controllers.v1
         public async Task<IActionResult> Get(long id)
         {
             _logger.LogInformation("Buscando projeção {ProjecaoId}.", id);
-            var projecao = await _db.Projecoes.FirstOrDefaultAsync(p => p.Id == id);
+            var projecao = await _db.Projecoes.FirstOrDefaultAsync(p => p.Id == id && p.DtExclusao == null);
 
             if (projecao == null)
                 return NotFound("Projeção inexistente.");
@@ -118,9 +122,15 @@ namespace WebApi.Controllers.v1
             var projecaoExistente = await _db.Projecoes
                 .FirstOrDefaultAsync(p => p.Ano == projecao.Ano);
             if (projecaoExistente != null)
+            {
+                if (projecaoExistente.DtExclusao != null)
+                    return Conflict("Já existe uma projeção excluída para este ano.");
                 return BadRequest($"Já existe uma projeção para o ano {projecao.Ano}.");
+            }
 
             projecao.Id = null;
+            projecao.DtAlteracao = null;
+            projecao.DtExclusao = null;
 
             await _db.Projecoes.AddAsync(projecao);
             try
@@ -150,7 +160,7 @@ namespace WebApi.Controllers.v1
                 return BadRequest("Informe um ano entre 1000 e 9998 e uma meta inteira entre 1 e 2.147.483.647.");
 
             var projecaoAtual = await _db.Projecoes.FindAsync(projecao.Id);
-            if (projecaoAtual == null)
+            if (projecaoAtual == null || projecaoAtual.DtExclusao != null)
                 return NotFound("Projeção inexistente.");
 
             projecaoAtual.Ano = projecao.Ano;
@@ -187,7 +197,7 @@ namespace WebApi.Controllers.v1
 
             var projecao = await _db.Projecoes.FindAsync(id);
 
-            if (projecao == null)
+            if (projecao == null || projecao.DtExclusao != null)
                 return NotFound("Projeção inexistente.");
 
             projecao.DtExclusao = DateTime.UtcNow;

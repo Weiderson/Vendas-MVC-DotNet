@@ -72,7 +72,7 @@ public sealed class CpfTests : IDisposable
         DocumentoTipo = "CPF",
         DocumentoNumero = documento,
         Telefone = "11999999999",
-        Relacionamento = "Cliente",
+        Relacionamento = "Contratado",
         Situacao = "Ativo",
         Email = "teste@example.invalid"
     };

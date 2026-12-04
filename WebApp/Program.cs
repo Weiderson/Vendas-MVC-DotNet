@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using RazorClassLibrary;
 using WebApp.Data;
 using WebApp.Models;
@@ -10,6 +11,15 @@ using WebApp.Services;
 
 var configurarAdministrador = args.Length == 1 && args[0] == "--configurar-administrador";
 var builder = WebApplication.CreateBuilder(configurarAdministrador ? [] : args);
+
+var internalApiKey = builder.Configuration["InternalApi:Key"];
+var internalApiKeyBytes = new byte[32];
+if (string.IsNullOrWhiteSpace(internalApiKey)
+    || !Convert.TryFromBase64String(internalApiKey, internalApiKeyBytes, out var internalApiKeyLength)
+    || internalApiKeyLength != internalApiKeyBytes.Length)
+{
+    throw new InvalidOperationException("Configure InternalApi:Key com uma chave Base64 de 32 bytes.");
+}
 
 var configuredWebApiBaseUrl = builder.Configuration["WebApi:BaseUrl"]
     ?? throw new InvalidOperationException(
@@ -64,6 +74,7 @@ var localDatabaseConnectionString = builder.Configuration.GetConnectionString("L
 var localDatabaseConnection = new SqliteConnectionStringBuilder(localDatabaseConnectionString);
 localDatabaseConnection.DataSource = Path.GetFullPath(
     Path.Combine(builder.Environment.ContentRootPath, localDatabaseConnection.DataSource));
+localDatabaseConnection.ForeignKeys = true;
 
 builder.Services
     .AddDbContext<WebApp.Data.AppContext>(options =>
@@ -118,6 +129,7 @@ builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 builder.Services.AddScoped<GerenciadorPerfis>();
 builder.Services.AddTransient<IAccountEmailSender, SmtpAccountEmailSender>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<WebApiClientFactory>();
 builder.Services.AddScoped<IPainelVendedoresService, PainelVendedoresService>();
 builder.Services.AddScoped<ProjecaoApiService>();
 builder.Services.AddHttpContextAccessor();
@@ -126,11 +138,29 @@ builder.Services.AddScoped<VendedorApiService>();
 
 var app = builder.Build();
 
-app.UseForwardedHeaders(new ForwardedHeadersOptions
+var confiarProxy = builder.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders");
+if (!app.Environment.IsDevelopment() && confiarProxy)
 {
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-    ForwardLimit = 1
-});
+    var proxys = builder.Configuration.GetSection("Proxy:KnownProxies").Get<string[]>() ?? [];
+    if (proxys.Length == 0)
+        throw new InvalidOperationException(
+            "Em Production, configure Proxy:KnownProxies quando TrustForwardedHeaders estiver habilitado.");
+
+    var forwardedOptions = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1
+    };
+    forwardedOptions.KnownIPNetworks.Clear();
+    forwardedOptions.KnownProxies.Clear();
+    foreach (var proxy in proxys)
+    {
+        if (!IPAddress.TryParse(proxy, out var address))
+            throw new InvalidOperationException($"Proxy conhecido inválido: {proxy}");
+        forwardedOptions.KnownProxies.Add(address);
+    }
+    app.UseForwardedHeaders(forwardedOptions);
+}
 
 using (var scope = app.Services.CreateScope())
 {
@@ -171,8 +201,8 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");    
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
-app.UseHttpsRedirection();
 
 var arquivosPath = Path.Combine(builder.Environment.ContentRootPath, "arquivos");
 if (!Directory.Exists(arquivosPath))

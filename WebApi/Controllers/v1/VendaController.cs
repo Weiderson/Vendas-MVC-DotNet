@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using System.Globalization;
 using WebApi.Application.ViewModel;
 using WebApi.Domain.Model;
@@ -49,8 +50,12 @@ namespace WebApi.Controllers.v1
             {
                 var paginaAtual = Math.Max(pagina ?? 1, 1);
                 var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
+                var deslocamento = ((long)paginaAtual - 1) * tamanhoAtual;
+                if (deslocamento > int.MaxValue)
+                    return BadRequest("Página solicitada excede o limite permitido.");
                 consulta = consulta
-                    .Skip((paginaAtual - 1) * tamanhoAtual)
+                    .OrderBy(v => v.Id)
+                    .Skip((int)deslocamento)
                     .Take(tamanhoAtual);
             }
             var vendas = await consulta.AsNoTracking().ToListAsync();
@@ -108,7 +113,15 @@ namespace WebApi.Controllers.v1
             venda.DtInclusao = HoraBrasil.ParaDataComercial(venda.DtInclusao);
 
             await _db.Vendas.AddAsync(venda);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 })
+            {
+                _logger.LogWarning(ex, "O vendedor {VendedorId} foi removido durante o cadastro da venda.", venda.VendedorId);
+                return Conflict("O vendedor não está mais disponível para esta venda.");
+            }
 
             _logger.LogInformation("Venda {VendaId} adicionada.", venda.Id);
             return Ok();
@@ -155,7 +168,15 @@ namespace WebApi.Controllers.v1
             vendaAtual.DtAlteracao = DateTime.UtcNow;
 
             _db.Vendas.Update(vendaAtual);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 })
+            {
+                _logger.LogWarning(ex, "O vendedor {VendedorId} foi removido durante a atualização da venda.", venda.VendedorId);
+                return Conflict("O vendedor não está mais disponível para esta venda.");
+            }
 
             _logger.LogInformation("Venda {VendaId} atualizada.", venda.Id);
             return Ok();

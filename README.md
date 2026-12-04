@@ -21,13 +21,13 @@ O painel consulta diretamente `WebApi.db` em algumas telas. As operações de al
 
 ## Requisitos
 
-- .NET 9 SDK.
+- .NET 10 SDK.
 - PowerShell no Windows.
-- Chave JWT Base64 compartilhada pelos projetos.
+- Chave JWT e chave interna Base64 distintas, compartilhadas pelos projetos.
 
 ## Executar localmente
 
-Configure a chave JWT conforme [Segredos](#segredos-e-produção).
+Configure as duas chaves conforme [Segredos](#segredos-e-produção).
 
 **Terminal 1 - API:**
 
@@ -124,13 +124,24 @@ As capturas abaixo apresentam os principais fluxos da aplicação.
 
 O seed cria, em banco vazio:
 
-- 6 vendedores.
+- 6 vendedores: 5 contratados e 1 externo.
 - 60 vendas: 5 vendas por vendedor em 2025 e 5 em 2026.
 - Meta de R$ 4.000.000 em 2025.
 - Meta de R$ 4.300.000 em 2026.
 - 6 fotos de demonstração.
 
 Dados existentes não são substituídos pela inicialização.
+O relacionamento de um vendedor deve ser Contratado ou Externo.
+Nos detalhes cadastrais, as datas são apresentadas no horário de Brasília;
+valores antigos sem fuso são interpretados como UTC, sem modificar o banco.
+
+A API aplica as migrações SQLite ao iniciar. Antes de atualizar, faça backup do banco:
+a migração de vínculos interrompe a inicialização se encontrar vendas ou fotos órfãs,
+fotos duplicadas ou índices/gatilhos personalizados nas tabelas afetadas; revise os
+dados antes de tentar novamente.
+
+Projeções excluídas logicamente não aparecem nas consultas e não podem ser alteradas.
+O ano continua reservado: cadastrar outra projeção para esse ano retorna conflito.
 
 ## Perfis
 
@@ -147,24 +158,7 @@ O sistema protege o último administrador contra rebaixamento.
 
 ## Segredos e produção
 
-Cada projeto possui um `UserSecretsId`. Gere uma chave Base64 de 256 bits e configure o mesmo valor nos dois projetos:
-
-1. Abra um terminal na raiz do repositório.
-2. Gere a chave em um gerenciador de segredos seguro.
-3. Execute `dotnet user-secrets set "Jwt:SigningKey" "<chave>"` no projeto `WebApi`.
-4. Execute o mesmo comando no projeto `WebApp`, usando exatamente a mesma chave.
-5. Reinicie os dois projetos.
-
-Em produção:
-
-- Use HTTPS e configure `WebApi__BaseUrl` e `WebApp__BaseUrl`.
-- Configure `Cors__AllowedOrigins__0` com a origem HTTPS do WebApp.
-- Configure o JWT com um gerenciador de segredos.
-- Configure proxies confiáveis somente em `Proxy:KnownProxies`.
-- Não habilite Swagger fora de Development.
-- Não exponha publicamente `/metrics`.
-
-Consulte `WebApi/appsettings.Production.json` antes da implantação.
+As chaves JWT e interna precisam ser configuradas nos dois projetos antes da execução. Veja [Configuração das chaves](docs/configuracao-chaves.md) para instruções e cuidados em produção.
 
 ## Testes
 
@@ -180,6 +174,8 @@ dotnet test .\tests\Vendas.IntegrationTests\Vendas.IntegrationTests.csproj
 
 - [Auditoria completa da API](docs/auditoria-completa-api.md)
 
+Ainda não há executável ou instalador de apresentação disponível para download.
+
 ## Estrutura principal
 
 - `WebApp/` - MVC, Identity e painel.
@@ -189,7 +185,7 @@ dotnet test .\tests\Vendas.IntegrationTests\Vendas.IntegrationTests.csproj
 
 ## Tecnologias
 
-1. .NET 9
+1. .NET 10
 2. ASP.NET Core MVC
 3. ASP.NET Core Identity
 4. Entity Framework Core

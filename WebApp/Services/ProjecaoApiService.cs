@@ -1,22 +1,14 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Identity;
-using WebApp.Models;
 
 namespace WebApp.Services;
 
-public sealed class ProjecaoApiService(
-    IHttpClientFactory httpClientFactory,
-    IJwtTokenService jwtTokenService,
-    UserManager<Users> userManager,
-    IHttpContextAccessor httpContextAccessor)
+public sealed class ProjecaoApiService(WebApiClientFactory clientFactory)
 {
     public async Task<IReadOnlyList<MetaApiItem>> ListarAsync(CancellationToken cancellationToken)
     {
-        using var client = await CreateClientAsync();
+        using var client = await clientFactory.CreateAsync();
         using var response = await client.GetAsync("api/v1/projecao", cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -48,7 +40,7 @@ public sealed class ProjecaoApiService(
 
     public async Task CriarMetaAsync(int ano, long valor, CancellationToken cancellationToken)
     {
-        using var client = await CreateClientAsync();
+        using var client = await clientFactory.CreateAsync();
         using var response = await client.PostAsJsonAsync(
             "api/v1/projecao", new { ano = ano.ToString(CultureInfo.InvariantCulture), valor }, cancellationToken);
         if (response.StatusCode == HttpStatusCode.BadRequest)
@@ -58,23 +50,9 @@ public sealed class ProjecaoApiService(
 
     public async Task SalvarMetaAsync(int ano, long valor, CancellationToken cancellationToken)
     {
-        using var client = await CreateClientAsync();
+        using var client = await clientFactory.CreateAsync();
         using var response = await client.PutAsJsonAsync(YearPath(ano), new { valor }, cancellationToken);
         EnsureSuccess(response);
-    }
-
-    private async Task<HttpClient> CreateClientAsync()
-    {
-        var userId = httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var user = userId == null ? null : await userManager.FindByIdAsync(userId);
-        if (user == null)
-            throw new UnauthorizedAccessException("A conta autenticada não foi encontrada.");
-
-        var token = await jwtTokenService.CreateTokenAsync(user);
-        var client = httpClientFactory.CreateClient(WebApiClientSettings.ClientName);
-        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
-        return client;
     }
 
     private static string YearPath(int ano) =>

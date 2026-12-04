@@ -21,13 +21,16 @@ namespace WebApi.infrastructure
             modelBuilder.Entity<Venda>(entity =>
             {
                 entity.HasKey(e => e.Id);
-
+                entity.HasOne<Vendedor>().WithMany().HasForeignKey(e => e.VendedorId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<Foto>(entity =>
             {
                 entity.HasKey(e => e.Id);
-
+                entity.HasOne<Vendedor>().WithMany().HasForeignKey(e => e.VendedorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(e => e.VendedorId).IsUnique();
             });
 
             modelBuilder.Entity<Projecao>(entity =>

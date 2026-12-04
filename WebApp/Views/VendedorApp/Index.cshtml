@@ -5,7 +5,7 @@
 @{  
     ViewData["Title"] = "Projeção de vendas por vendedor";
 
-    int projecao = Convert.ToInt32(
+    long projecao = Convert.ToInt64(
         ViewData["projecao"]
         ?? throw new InvalidOperationException("O valor da projeção não foi informado."));
     string totalvenda = ViewData["totalvenda"] as string
@@ -31,15 +31,16 @@
         .Take(5)
         .ToList();
 
-    int projecaoindividual = qtdvendedores > 0 ? projecao / qtdvendedores : 0;
-    int projecaoIndividualOriginal = ViewData["projecaoIndividualOriginal"] is null
+    long projecaoindividual = Convert.ToInt64(
+        ViewData["projecaoIndividual"]
+        ?? throw new InvalidOperationException("A meta individual não foi informada."));
+    long projecaoIndividualOriginal = ViewData["projecaoIndividualOriginal"] is null
         ? projecaoindividual
-        : Convert.ToInt32(ViewData["projecaoIndividualOriginal"]);
+        : Convert.ToInt64(ViewData["projecaoIndividualOriginal"]);
     int anoAtual = DateTime.UtcNow.Year;
     int anoSelecionado = Convert.ToInt32(ViewData["anoSelecionado"] ?? anoAtual);
     IReadOnlyList<int> anosComVendas = ViewData["anosComVendas"] as IReadOnlyList<int>
         ?? Array.Empty<int>();
-    string projecaoindividualCurrency = string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecaoindividual);
     decimal percentualMeta = projecao > 0 ? totalvendaNumerico / projecao : 0;
     decimal valorRestante = projecao > totalvendaNumerico ? projecao - totalvendaNumerico : 0;
     string valorRestanteCurrency = valorRestante.ToString("C0", new CultureInfo("pt-BR", false));
@@ -106,7 +107,10 @@
                             : 0;
                         <p class="dashboard-ranking-row">
                             <span class="dashboard-ranking-name">
-                                @(item.index + 1)° @item.value.NomeCompleto
+                                @(item.index + 1)°
+                                <button type="button" class="btn btn-link p-0 text-start"
+                                        data-table-action="details" data-vendedor-id="@item.value.Id"
+                                        aria-label="Detalhes do progresso de vendas de @item.value.NomeCompleto">@item.value.NomeCompleto</button>
                             </span>
                             <span class="dashboard-ranking-value">
                                 <span class="font-venda">@item.value.ValorTotalCurrency</span>
@@ -176,7 +180,7 @@
                     </div>
                     <div class="dashboard-target-item">
                         <span>Meta por vendedor ativo</span>
-                        <strong id="projecaoIndividual" class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecaoindividual))</strong>
+                        <strong id="projecaoIndividual" class="font-projecao">@projecaoindividual.ToString("C", new CultureInfo("pt-BR", false))</strong>
                     </div>
                     <div class="dashboard-target-item">
                         <span>Meta individual original</span>
@@ -267,7 +271,7 @@
                             </div>
                         </td>
                         <td data-order="@item.ValorTotal.ToString(CultureInfo.InvariantCulture)"
-                            aria-label="Vendido @item.ValorTotalCurrency de projeção individual @projecaoindividualCurrency">
+                            aria-label="Vendido @item.ValorTotalCurrency de projeção individual @item.MetaIndividualCurrency">
                             @item.ValorTotalCurrency / @item.MetaIndividualCurrency
                         </td>
                         <td>
@@ -286,7 +290,7 @@
                             <button type="button" class="btn btn-light btn-sm custom-button det_4"
                                     data-table-action="details" data-vendedor-id="@item.Id"
                                     aria-label="Detalhar @item.NomeCompleto" title="Detalhar">
-                                <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
+                                <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
                             </button>
                         </td>
                         <td>
@@ -319,8 +323,8 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="DetalharRegistro">
-                    <i class="fa-regular fa-address-card" aria-hidden="true"></i>
-                    Detalhes do vendedor
+                    <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                    Detalhes do progresso de vendas por vendedor
                 </h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
@@ -439,6 +443,8 @@
             });
 
             const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhes'));
+            let detailsRequestVersion = 0;
+            $('#ModalDetalhes').on('hidden.bs.modal', function () { detailsRequestVersion++; });
             const statusModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalConfirmarStatus'));
             let selectedVendedorId = null;
             let selectedVendedorAtivo = false;
@@ -487,15 +493,19 @@
                 });
             });
 
-            table.on('click', 'button[data-table-action="details"]', function () {
+            $(document).on('click', 'button[data-table-action="details"]', function () {
                 const vendedorId = $(this).data('vendedor-id');
-                const detailsUrl = '@Url.Action("Details", "VendedorApp")' + '?id=' + encodeURIComponent(vendedorId);
+                const detailsUrl = '@Url.Action("Details", "VendedorApp")' + '?id=' + encodeURIComponent(vendedorId) +
+                    '&ano=' + encodeURIComponent(document.getElementById('anoFiltro').value);
+                const requestVersion = ++detailsRequestVersion;
 
                 $('#DivConteudo').html('<p role="status">Carregando detalhes...</p>');
                 detailsModal.show();
-                $('#DivConteudo').load(detailsUrl, function (response, status) {
-                    if (status === 'error') {
-                        $('#DivConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes do vendedor. Tente novamente.<button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button></div>');
+                $.get(detailsUrl).done(function (response) {
+                    if (requestVersion === detailsRequestVersion) $('#DivConteudo').html(response);
+                }).fail(function () {
+                    if (requestVersion === detailsRequestVersion) {
+                        $('#DivConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes das vendas. Tente novamente.<button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button></div>');
                     }
                 });
             });
@@ -608,7 +618,7 @@
                 totalCell.dataset.order = String(vendedor.valorTotal);
                 totalCell.setAttribute(
                     'aria-label',
-                    `Vendido ${vendedor.valorTotalCurrency} de projeção individual ${painel.projecaoIndividualCurrency}`);
+                    `Vendido ${vendedor.valorTotalCurrency} de projeção individual ${vendedor.metaIndividualCurrency}`);
 
                 const situationCell = document.createElement('td');
                 situationCell.innerHTML = renderSituationIcon(vendedor.situacao);
@@ -622,7 +632,7 @@
                 detailsButton.dataset.vendedorId = String(vendedor.id);
                 detailsButton.setAttribute('aria-label', `Detalhar ${vendedor.nomeCompleto}`);
                 detailsButton.title = 'Detalhar';
-                detailsButton.innerHTML = '<i class="fa-regular fa-window-maximize" aria-hidden="true"></i>';
+                detailsButton.innerHTML = '<i class="fa-solid fa-chart-line" aria-hidden="true"></i>';
                 detailsCell.appendChild(detailsButton);
                 row.appendChild(detailsCell);
 
@@ -754,7 +764,15 @@
                         line.className = 'dashboard-ranking-row';
                         const name = document.createElement('span');
                         name.className = 'dashboard-ranking-name';
-                        name.textContent = `${index + 1}° ${vendedor.nomeCompleto}`;
+                        name.appendChild(document.createTextNode(`${index + 1}° `));
+                        const link = document.createElement('button');
+                        link.type = 'button';
+                        link.className = 'btn btn-link p-0 text-start';
+                        link.dataset.tableAction = 'details';
+                        link.dataset.vendedorId = String(vendedor.id);
+                        link.setAttribute('aria-label', `Detalhes do progresso de vendas de ${vendedor.nomeCompleto}`);
+                        link.textContent = vendedor.nomeCompleto;
+                        name.appendChild(link);
                         line.appendChild(name);
                         const value = document.createElement('span');
                         value.className = 'dashboard-ranking-value';

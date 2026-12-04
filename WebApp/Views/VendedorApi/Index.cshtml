@@ -47,7 +47,9 @@
                 {
                     <tr>
                         <td>@vendedor.Id</td>
-                        <td>@vendedor.NomeCompleto</td>
+                        <td><button type="button" class="btn btn-link p-0 text-start"
+                                    data-vendor-action="details" data-id="@vendedor.Id"
+                                    aria-label="Detalhes do vendedor @vendedor.NomeCompleto">@vendedor.NomeCompleto</button></td>
                         <td>@vendedor.DocumentoTipo: @vendedor.DocumentoNumero</td>
                         <td>@vendedor.Telefone</td>
                         <td>@vendedor.Email</td>
@@ -55,9 +57,9 @@
                         <td>@vendedor.Situacao</td>
                         <td>
                             <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
-                                    data-vendor-action="photo" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
-                                    data-situacao="@vendedor.Situacao" aria-label="Gerenciar foto de @vendedor.NomeCompleto" title="Foto">
-                                <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                                    data-vendor-action="details" data-id="@vendedor.Id"
+                                    aria-label="Detalhes do vendedor @vendedor.NomeCompleto" title="Detalhes">
+                                <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
                             </button>
                             <button type="button" class="btn btn-light btn-sm custom-button venda-action-button det_4"
                                     data-vendor-action="edit" data-id="@vendedor.Id"
@@ -66,6 +68,11 @@
                                     data-email="@vendedor.Email" data-relacionamento="@vendedor.Relacionamento"
                                     aria-label="Editar vendedor @vendedor.NomeCompleto" title="Editar">
                                 <i class="fa-solid fa-pencil" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
+                                    data-vendor-action="photo" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
+                                    data-situacao="@vendedor.Situacao" aria-label="Gerenciar foto de @vendedor.NomeCompleto" title="Foto">
+                                <i class="fa-solid fa-camera" aria-hidden="true"></i>
                             </button>
                             <button type="button" class="btn btn-light btn-sm custom-button venda-action-button exc_5"
                                     data-vendor-action="delete" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
@@ -81,6 +88,19 @@
 </div>
 
 <div id="vendedorAntiForgeryToken" hidden>@Html.AntiForgeryToken()</div>
+
+<div class="modal fade listagem-modal" id="ModalDetalhesVendedor" tabindex="-1" aria-labelledby="ModalDetalhesVendedorTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg vendedor-details-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalDetalhesVendedorTitulo"><i class="fa-regular fa-address-card" aria-hidden="true"></i>Detalhes do vendedor</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body" id="vendedorDetalhesConteudo" aria-live="polite"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button></div>
+        </div>
+    </div>
+</div>
 
 <div class="modal fade listagem-modal" id="ModalVendedor" tabindex="-1" aria-labelledby="ModalVendedorTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -116,7 +136,11 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="vendedorRelacionamento">Relacionamento</label>
-                    <input class="form-control" id="vendedorRelacionamento" name="Relacionamento" maxlength="50" required />
+                    <select class="form-select" id="vendedorRelacionamento" name="Relacionamento" required>
+                        <option value="">Selecione</option>
+                        <option value="Contratado">Contratado</option>
+                        <option value="Externo">Externo</option>
+                    </select>
                 </div>
                 <div id="vendedorError" class="alert alert-danger d-none mb-0" role="alert">
                     <span class="alert-message"></span>
@@ -221,6 +245,9 @@
 
             const form = document.getElementById('vendedorForm');
             const vendorModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalVendedor'));
+            const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhesVendedor'));
+            let detailsRequestVersion = 0;
+            $('#ModalDetalhesVendedor').on('hidden.bs.modal', function () { detailsRequestVersion++; });
             const deleteModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalExcluirVendedor'));
             const photoModalElement = document.getElementById('ModalFotoVendedor');
             const photoModal = bootstrap.Modal.getOrCreateInstance(photoModalElement);
@@ -297,16 +324,27 @@
             function createVendorRow(vendedor) {
                 const row = document.createElement('tr');
                 [vendedor.id, vendedor.nomeCompleto, `${vendedor.documentoTipo}: ${vendedor.documentoNumero}`,
-                    vendedor.telefone, vendedor.email, vendedor.relacionamento, vendedor.situacao].forEach(function (value) {
+                    vendedor.telefone, vendedor.email, vendedor.relacionamento, vendedor.situacao].forEach(function (value, index) {
                     const cell = document.createElement('td');
-                    cell.textContent = value == null ? '' : String(value);
+                    if (index === 1) {
+                        const link = document.createElement('button');
+                        link.type = 'button';
+                        link.className = 'btn btn-link p-0 text-start';
+                        link.dataset.vendorAction = 'details';
+                        link.dataset.id = String(vendedor.id);
+                        link.setAttribute('aria-label', `Detalhes do vendedor ${vendedor.nomeCompleto}`);
+                        link.textContent = value == null ? '' : String(value);
+                        cell.appendChild(link);
+                    } else {
+                        cell.textContent = value == null ? '' : String(value);
+                    }
                     row.appendChild(cell);
                 });
 
                 const actions = document.createElement('td');
-                ['photo', 'edit', 'delete'].forEach(function (action) {
+                ['details', 'edit', 'photo', 'delete'].forEach(function (action) {
                     const button = document.createElement('button');
-                    const title = action === 'photo' ? 'Foto' : action === 'edit' ? 'Editar' : 'Excluir';
+                    const title = action === 'details' ? 'Detalhes' : action === 'photo' ? 'Foto' : action === 'edit' ? 'Editar' : 'Excluir';
                     button.type = 'button';
                     button.className = 'btn btn-light btn-sm custom-button venda-action-button' +
                         (action === 'edit' ? ' det_4' : action === 'delete' ? ' exc_5' : '');
@@ -327,7 +365,7 @@
                     button.setAttribute('aria-label', action === 'photo'
                         ? `Gerenciar foto de ${vendedor.nomeCompleto}` : `${title} vendedor ${vendedor.nomeCompleto}`);
                     const icon = document.createElement('i');
-                    icon.className = action === 'photo' ? 'fa-solid fa-camera' : action === 'edit' ? 'fa-solid fa-pencil' : 'fa-solid fa-trash';
+                    icon.className = action === 'details' ? 'fa-regular fa-window-maximize' : action === 'photo' ? 'fa-solid fa-camera' : action === 'edit' ? 'fa-solid fa-pencil' : 'fa-solid fa-trash';
                     icon.setAttribute('aria-hidden', 'true');
                     button.appendChild(icon);
                     actions.appendChild(button);
@@ -335,6 +373,20 @@
                 row.appendChild(actions);
                 return row;
             }
+
+            table.on('click', 'button[data-vendor-action="details"]', function () {
+                const url = '@Url.Action("Details", "VendedorApi")' + '?id=' + encodeURIComponent(this.dataset.id);
+                const requestVersion = ++detailsRequestVersion;
+                $('#vendedorDetalhesConteudo').html('<p role="status">Carregando detalhes...</p>');
+                detailsModal.show();
+                $.get(url).done(function (response) {
+                    if (requestVersion === detailsRequestVersion) $('#vendedorDetalhesConteudo').html(response);
+                }).fail(function () {
+                    if (requestVersion === detailsRequestVersion) {
+                        $('#vendedorDetalhesConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes do vendedor. Tente novamente.</div>');
+                    }
+                });
+            });
 
             function showPhotoError(message) {
                 $('#fotoVendedorError').find('.alert-message').text(message).end().removeClass('d-none');

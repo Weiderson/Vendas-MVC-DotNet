@@ -68,6 +68,37 @@ public sealed class ProjecaoTests : IDisposable
         Assert.Equal(250, db.Projecoes.Single(p => p.Ano == "2026").Valor);
     }
 
+    [Fact]
+    public async Task ProjecaoExcluidaFicaOcultaESeuAnoContinuaReservado()
+    {
+        var projecao = new Projecao { Ano = "2026", Valor = 100 };
+        db.Projecoes.Add(projecao);
+        await db.SaveChangesAsync();
+        var controller = new ProjecaoController(db, NullLogger<ProjecaoController>.Instance);
+        Assert.IsType<OkResult>(await controller.Delete(projecao.Id!.Value));
+
+        var lista = Assert.IsType<OkObjectResult>(await controller.Get());
+        Assert.Empty(Assert.IsType<List<Projecao>>(lista.Value));
+        Assert.IsType<NotFoundObjectResult>(await controller.Get(projecao.Id.Value));
+        Assert.IsType<NotFoundObjectResult>(await controller.Update(new Projecao
+            { Id = projecao.Id, Ano = "2026", Valor = 200 }));
+        Assert.IsType<NotFoundObjectResult>(await controller.Delete(projecao.Id.Value));
+        Assert.IsType<ConflictObjectResult>(await controller.Add(new Projecao { Ano = "2026", Valor = 200 }));
+    }
+
+    [Fact]
+    public async Task CadastroIgnoraDatasDeExclusaoEAlteracaoInformadas()
+    {
+        var controller = new ProjecaoController(db, NullLogger<ProjecaoController>.Instance);
+        var projecao = new Projecao
+        {
+            Ano = "2026", Valor = 100, DtExclusao = DateTime.UtcNow, DtAlteracao = DateTime.UtcNow
+        };
+        Assert.IsType<OkResult>(await controller.Add(projecao));
+        Assert.Null(projecao.DtExclusao);
+        Assert.Null(projecao.DtAlteracao);
+    }
+
     public void Dispose()
     {
         db.Dispose();

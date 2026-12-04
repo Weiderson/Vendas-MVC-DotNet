@@ -20,7 +20,7 @@ vendedores exibido. As confirmações de inativação e reativação evitam o re
 1. O usuário escolhe **Inativar** ou **Reativar** e confirma no modal.
 2. O JavaScript envia um POST Ajax protegido por antifalsificação, com o identificador e o filtro atual.
 3. O controller emite um JWT para o usuário e envia um PATCH autenticado à API.
-4. A API altera `DtExclusao` no banco compartilhado sem modificar `Situacao` ou vendas.
+4. A API altera `Situacao`, `DtExclusao` e `DtAlteracao` no banco compartilhado, sem modificar as vendas.
 5. O controller consulta novamente os vendedores e os totais e retorna os dados atualizados em JSON.
 6. O DataTable redesenha as linhas; os cards e o gráfico também são atualizados na página atual.
 
@@ -32,9 +32,9 @@ Após o POST do WebApp não há um GET de redirecionamento.
 | Método | Responsabilidade |
 | --- | --- |
 | `Index(bool incluirInativos = false)` | Monta a primeira renderização da página, configura os valores usados pelos cards e passa ao grid vendedores ativos ou, quando solicitado, também os inativos. |
-| `ObterDadosPainelAsync(bool incluirInativos)` | Centraliza a consulta usada pela página e pela ação Ajax. Conta os vendedores ativos, lê a projeção do ano, calcula os totais de vendas não excluídas, formata os valores e marca como *Inativo* quem possui `DtExclusao`. Os totais do painel continuam considerando apenas vendedores ativos. |
+| `PainelVendedoresService.ObterAsync(...)` | Centraliza a consulta usada pela página e pela ação Ajax. Conta os vendedores ativos, lê a projeção do ano e calcula os totais de vendas não excluídas. Os totais do painel continuam considerando apenas vendedores ativos. |
 | `Delete(...)` e `Reactivate(...)` | As ações chamam `AtualizarStatusAsync`, que gera o JWT do usuário e chama `PATCH /api/v1/vendedor/{id}/status`. Após a API responder, o controller consulta o banco compartilhado e devolve o JSON do grid e do painel. |
-| `VendedorController.UpdateStatus(...)` | Atualiza `DtExclusao` para ativar ou inativar o vendedor, preservando `Situacao` e os registros de venda. Retorna `204 No Content` quando o estado foi aplicado ou já estava correto. |
+| `VendedorController.UpdateStatus(...)` | Atualiza `Situacao`, `DtExclusao` e `DtAlteracao`, preservando os registros de venda. Retorna `204 No Content` quando o estado foi aplicado ou já estava correto. |
 
 O método `Details` não foi alterado para esta funcionalidade.
 
@@ -71,7 +71,7 @@ nova renderização, a caixa permanece marcada conforme o parâmetro recebido pe
 - As vendas existentes não são excluídas junto com o vendedor.
 - Com o filtro desligado, o vendedor inativado desaparece do grid atualizado.
 - Com o filtro ligado, vendedores inativos exibem a ação **Reativar**.
-- Reativar limpa `DtExclusao` e mantém inalterada a situação comercial do vendedor.
+- Reativar limpa `DtExclusao` e altera `Situacao` para `Ativo`.
 - Os indicadores e melhores desempenhos excluem vendedores inativos.
 - A ordenação, a busca e a página atual do DataTable são mantidas quando ainda válidas.
 

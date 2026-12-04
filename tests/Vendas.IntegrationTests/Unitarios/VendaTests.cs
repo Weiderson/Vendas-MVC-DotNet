@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using WebApi.Controllers.v1;
 using WebApi.Domain.Model;
 using WebApi.Infrastructure;
+using WebApp.Services;
+using WebApp.ViewModels;
 
 namespace Vendas.IntegrationTests.Unitarios;
 
@@ -76,7 +79,8 @@ public sealed class VendaTests : IDisposable
         var vendedor = VendedorAtivo();
         vendedor.Situacao = "Inativo";
         db.Vendedores.Add(vendedor);
-        db.Vendas.Add(VendaValida());
+        await db.SaveChangesAsync();
+        db.Vendas.Add(VendaValida(vendedor.Id!.Value));
         await db.SaveChangesAsync();
         var venda = db.Vendas.Single();
         var controller = new VendaController(db, NullLogger<VendaController>.Instance);
@@ -91,6 +95,42 @@ public sealed class VendaTests : IDisposable
         });
 
         Assert.IsType<BadRequestObjectResult>(resultado);
+    }
+
+    [Fact]
+    public async Task CadastroConfirmadoInformaQuandoAtualizacaoDaListaFalha()
+    {
+        var service = new VendaServiceComFalhaNaConsulta();
+        var controller = new WebApp.Controllers.VendaApiController(
+            new WebApiClientSettings(new Uri("http://localhost")),
+            NullLogger<WebApp.Controllers.VendaApiController>.Instance, service)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+
+        var result = Assert.IsType<JsonResult>(await controller.CreateSale(new WebApp.Model.Venda()));
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(result.Value);
+        Assert.True(service.Criada);
+        Assert.True(json.GetProperty("operacaoConcluida").GetBoolean());
+        Assert.Contains("lista", json.GetProperty("message").GetString());
+    }
+
+    private sealed class VendaServiceComFalhaNaConsulta : IVendaApiService
+    {
+        public bool Criada { get; private set; }
+        public Task<IReadOnlyList<VendaVM>> ObterVendasAsync(CancellationToken cancellationToken = default)
+            => throw new HttpRequestException("Falha sintética");
+        public Task<IReadOnlyList<VendedorVendaOptionVM>> ObterVendedoresAtivosAsync(CancellationToken cancellationToken = default)
+            => throw new NotImplementedException();
+        public Task CriarVendaAsync(WebApp.Model.Venda venda, CancellationToken cancellationToken = default)
+        {
+            Criada = true;
+            return Task.CompletedTask;
+        }
+        public Task AtualizarVendaAsync(WebApp.Model.Venda venda, CancellationToken cancellationToken = default)
+            => throw new NotImplementedException();
+        public Task ExcluirVendaAsync(long id, CancellationToken cancellationToken = default)
+            => throw new NotImplementedException();
     }
 
     private static Venda VendaValida(long vendedorId = 1) => new()

@@ -12,8 +12,6 @@ public static class DatabaseSeeder
             || context.Fotos.Any()
             || context.Projecoes.Any())
         {
-            SeedMissingDemoPhotos(context);
-            context.SaveChanges();
             return;
         }
 
@@ -27,7 +25,7 @@ public static class DatabaseSeeder
                 DocumentoTipo = "CPF",
                 DocumentoNumero = "11266798528",
                 Telefone = "11999990001",
-                Relacionamento = "Cliente",
+                Relacionamento = "Contratado",
                 Situacao = "Ativo",
                 Email = "ana.costa@example.com",
                 DtInclusao = new DateTime(HoraBrasil.Hoje.Year, 1, 1)
@@ -38,7 +36,7 @@ public static class DatabaseSeeder
                 DocumentoTipo = "CPF",
                 DocumentoNumero = "44304640143",
                 Telefone = "11999990002",
-                Relacionamento = "Cliente",
+                Relacionamento = "Contratado",
                 Situacao = "Ativo",
                 Email = "bruno.lima@example.com"
             },
@@ -48,7 +46,7 @@ public static class DatabaseSeeder
                 DocumentoTipo = "CPF",
                 DocumentoNumero = "63286277002",
                 Telefone = "11999990003",
-                Relacionamento = "Cliente",
+                Relacionamento = "Contratado",
                 Situacao = "Ativo",
                 Email = "carla.mendes@example.com"
             },
@@ -58,7 +56,7 @@ public static class DatabaseSeeder
                 DocumentoTipo = "CPF",
                 DocumentoNumero = "67151452454",
                 Telefone = "11999990004",
-                Relacionamento = "Cliente",
+                Relacionamento = "Contratado",
                 Situacao = "Ativo",
                 Email = "diego.alves@example.com"
             },
@@ -68,7 +66,7 @@ public static class DatabaseSeeder
                 DocumentoTipo = "CPF",
                 DocumentoNumero = "84405537224",
                 Telefone = "11999990005",
-                Relacionamento = "Cliente",
+                Relacionamento = "Contratado",
                 Situacao = "Ativo",
                 Email = "joao.pereira@example.com"
             },
@@ -78,7 +76,7 @@ public static class DatabaseSeeder
                 DocumentoTipo = "CPF",
                 DocumentoNumero = "93750083711",
                 Telefone = "11999990006",
-                Relacionamento = "Cliente",
+                Relacionamento = "Externo",
                 Situacao = "Ativo",
                 Email = "mariana.souza@example.com"
             }
@@ -94,15 +92,10 @@ public static class DatabaseSeeder
 
         var vendas = new List<Venda>();
         var meses = new[] { 1, 3, 5, 7, 10 };
-        var metas = new Dictionary<int, decimal>
+        var totaisPorVendedor = new Dictionary<int, decimal[]>
         {
-            [2025] = 4_000_000m,
-            [2026] = 4_300_000m
-        };
-        var percentualMetaIndividual = new Dictionary<int, decimal>
-        {
-            [2025] = 0.87m,
-            [2026] = 0.92m
+            [2025] = [700_000m, 690_000m, 680_000m, 675_000m, 635_000m, 625_000m],
+            [2026] = [740_000m, 710_000m, 700_000m, 690_000m, 680_000m, 670_000m]
         };
         var pesos = new[] { 0.18m, 0.22m, 0.16m, 0.24m, 0.20m };
 
@@ -110,13 +103,9 @@ public static class DatabaseSeeder
         {
             var indiceVendedor = Array.IndexOf(vendedores, vendedor);
 
-            foreach (var (ano, meta) in metas)
+            foreach (var (ano, totais) in totaisPorVendedor)
             {
-                var metaIndividual = Math.Floor(meta / vendedores.Length);
-                var alvo = Math.Round(
-                    metaIndividual * percentualMetaIndividual[ano],
-                    0,
-                    MidpointRounding.AwayFromZero);
+                var alvo = totais[indiceVendedor];
                 var valoresAno = new decimal[5];
                 var acumulado = 0m;
 

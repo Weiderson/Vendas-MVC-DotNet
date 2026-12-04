@@ -9,6 +9,7 @@ envia o token no cabeçalho Bearer.
 ## Antes de começar
 
 - Use o terminal **PowerShell** no diretório raiz do repositório, não o Prompt de Comando.
+- Configure `Jwt:SigningKey` e `InternalApi:Key` nos dois projetos conforme [Configuração das chaves](configuracao-chaves.md); são chaves diferentes.
 - Tenha uma conta cadastrada e com o e-mail confirmado. Se ainda não tiver, acesse `http://localhost:5085/Account/Register`. Em Development sem SMTP, o link de confirmação é registrado nos logs do WebApp.
 - Inicie a API e o WebApp em terminais separados e mantenha ambos abertos.
 
@@ -73,7 +74,8 @@ Confirme que as duas aplicações continuam rodando e que as portas são
 WebApp `5085` e API `5152`. Se a API retornar
 `503 Service Unavailable`, confirme que o WebApp está acessível na URL configurada.
 Se o WebApp retornar erro interno,
-verifique se `Jwt:SigningKey` está configurada nos User Secrets dos dois projetos
-com o mesmo valor.
+verifique se `Jwt:SigningKey` e `InternalApi:Key` estão configuradas nos User Secrets dos dois projetos
+com o mesmo valor em cada projeto, usando chaves distintas entre si.
+Uma chave interna diferente entre os serviços também faz a API responder `503`.
 
 Mantenha o token privado. Ele concede acesso às operações protegidas até expirar.

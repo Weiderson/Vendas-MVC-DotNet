@@ -79,6 +79,39 @@ public sealed class PainelVendedoresTests : IDisposable
         Assert.Equal(40000m, item.ValorTotal);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(999)]
+    [InlineData(9999)]
+    public async Task DeveRejeitarAnoForaDoIntervalo(int ano)
+    {
+        var service = new PainelVendedoresService(db);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.ObterAsync(false, ano));
+    }
+
+    [Fact]
+    public async Task DevePreservarMetaLongaEPrimeiraVendaNaoExcluida()
+    {
+        const int ano = 2026;
+        var vendedor = Vendedor("Ativo", "Ana");
+        db.Vendedores.Add(vendedor);
+        db.Projecoes.Add(new WebApp.Domain.Model.Projecao { Ano = "2026", Valor = 3_000_000_000 });
+        await db.SaveChangesAsync();
+        var excluida = Venda(vendedor.Id, 100, ano);
+        excluida.DtInclusao = new DateTime(ano, 1, 1);
+        excluida.DtExclusao = DateTime.UtcNow;
+        var primeira = Venda(vendedor.Id, 100, ano);
+        primeira.DtInclusao = new DateTime(ano, 2, 1);
+        var posterior = Venda(vendedor.Id, 100, ano);
+        posterior.DtInclusao = new DateTime(ano, 3, 1);
+        db.Vendas.AddRange(posterior, excluida, primeira);
+        await db.SaveChangesAsync();
+
+        var resultado = await new PainelVendedoresService(db).ObterAsync(false, ano);
+        Assert.Equal(3_000_000_000L, resultado.Projecao);
+        Assert.Equal(primeira.DtInclusao, Assert.Single(resultado.Vendedores).DtExclusaoV);
+    }
+
     private static WebApp.Models.Vendedor Vendedor(string situacao, string nome) => new()
     {
         NomeCompleto = nome,
