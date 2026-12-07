@@ -1,4 +1,4 @@
-﻿@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider VersaoArquivo
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider VersaoArquivo
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     var fundo = VersaoArquivo.AddFileVersionToPath(Context.Request.PathBase, Url.Content("~/images/fundo.jpg"));
@@ -76,7 +76,6 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/script/alerts.js" asp-append-version="true"></script>
-    <script src="~/script/listagens.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

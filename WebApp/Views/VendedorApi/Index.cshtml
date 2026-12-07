@@ -17,18 +17,10 @@
     <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
             <h1 class="h3 mb-0 page-section-title">Vendedores</h1>
-            <div class="mvc-acoes-cabecalho">
-                <a class="btn btn-outline-secondary btn-sm" asp-controller="VendedorApp" asp-action="Index">Projeção de vendas</a>
-                <button type="button" id="novoVendedorButton" class="btn btn-primary btn-add-record btn-sm">
-                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Novo vendedor
-                </button>
-            </div>
+            <button type="button" id="novoVendedorButton" class="btn btn-primary btn-add-record btn-sm">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Novo vendedor
+            </button>
         </div>
-        <div class="mvc-listagem-filtros">
-            <div class="mvc-campos-filtro"><div data-mvc-busca="Buscar vendedor"></div></div>
-            <div data-mvc-exportacao></div>
-        </div>
-        <div class="mvc-resultados"><p data-mvc-contagem aria-live="polite"></p></div>
         <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-start vendor-api-table">
             <caption class="visually-hidden">Vendedores cadastrados na API</caption>
             <thead>
@@ -57,20 +49,15 @@
                         <td>@vendedor.Relacionamento</td>
                         <td>@vendedor.Situacao</td>
                         <td>
-                            <div class="mvc-vendedor-acoes">
-                                <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
+                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
                                     data-vendor-action="details" data-id="@vendedor.Id"
                                     aria-label="Detalhes do vendedor @vendedor.NomeCompleto" title="Detalhes">
-                                <i class="fa-regular fa-address-card" aria-hidden="true"></i>
+                                <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
                             </button>
-                                <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
-                                    data-vendor-action="photo" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
-                                    data-situacao="@vendedor.Situacao" aria-label="Gerenciar foto de @vendedor.NomeCompleto" title="Foto">
-                                <i class="fa-solid fa-camera" aria-hidden="true"></i>
-                            </button>
-                                @if (User.IsInRole("Administrador"))
-                                {
-                                <button type="button" class="btn btn-light btn-sm custom-button venda-action-button det_4"
+                            <button type="button" class="btn btn-light btn-sm custom-button"
+                                    data-vendor-action="more" data-nome="@vendedor.NomeCompleto"
+                                    aria-label="Mais ações para @vendedor.NomeCompleto" aria-haspopup="dialog">Mais ações</button>
+                            <button hidden type="button" class="btn btn-light btn-sm custom-button venda-action-button det_4"
                                     data-vendor-action="edit" data-id="@vendedor.Id"
                                     data-nome="@vendedor.NomeCompleto" data-documento-tipo="@vendedor.DocumentoTipo"
                                     data-documento-numero="@vendedor.DocumentoNumero" data-telefone="@vendedor.Telefone"
@@ -78,13 +65,16 @@
                                     aria-label="Editar vendedor @vendedor.NomeCompleto" title="Editar">
                                 <i class="fa-solid fa-pencil" aria-hidden="true"></i>
                             </button>
-                                <button type="button" class="btn btn-light btn-sm custom-button venda-action-button exc_5"
+                            <button hidden type="button" class="btn btn-light btn-sm custom-button venda-action-button"
+                                    data-vendor-action="photo" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
+                                    data-situacao="@vendedor.Situacao" aria-label="Gerenciar foto de @vendedor.NomeCompleto" title="Foto">
+                                <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                            </button>
+                            <button hidden type="button" class="btn btn-light btn-sm custom-button venda-action-button exc_5"
                                     data-vendor-action="delete" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
                                     aria-label="Excluir vendedor @vendedor.NomeCompleto" title="Excluir">
                                 <i class="fa-solid fa-trash" aria-hidden="true"></i>
                             </button>
-                                }
-                            </div>
                         </td>
                     </tr>
                 }
@@ -94,6 +84,28 @@
 </div>
 
 <div id="vendedorAntiForgeryToken" hidden>@Html.AntiForgeryToken()</div>
+
+<div class="modal fade listagem-modal" id="ModalAcoesVendedor" tabindex="-1" aria-labelledby="ModalAcoesVendedorTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalAcoesVendedorTitulo">Mais ações</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p id="acoesVendedorNome" class="fw-semibold mb-3"></p>
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-secondary" data-vendor-choice="photo">Foto</button>
+                    @if (User.IsInRole("Administrador"))
+                    {
+                        <button type="button" class="btn btn-outline-secondary" data-vendor-choice="edit">Editar</button>
+                        <button type="button" class="btn btn-outline-danger" data-vendor-choice="delete">Excluir</button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div class="modal fade listagem-modal" id="ModalDetalhesVendedor" tabindex="-1" aria-labelledby="ModalDetalhesVendedorTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg vendedor-details-dialog">
@@ -231,7 +243,6 @@
                 responsive: true,
                 pageLength: 7,
                 lengthMenu: [[7, 15, 30, -1], [7, 15, 30, 'Todos']],
-                info: false,
                 layout: {
                     topStart: {
                         buttons: [
@@ -239,10 +250,7 @@
                             { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: ':not(:last-child)' } },
                             { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: ':not(:last-child)' } }
                         ]
-                    },
-                    topEnd: 'search',
-                    bottomStart: 'pageLength',
-                    bottomEnd: 'paging'
+                    }
                 },
                 columnDefs: [
                     { targets: [0, 7], orderable: false },
@@ -254,7 +262,31 @@
             });
 
             const form = document.getElementById('vendedorForm');
-            window.organizarListagemMvc(table, document.querySelector('.tela-listagem'));
+            const actionsModalElement = document.getElementById('ModalAcoesVendedor');
+            const actionsModal = bootstrap.Modal.getOrCreateInstance(actionsModalElement);
+            let moreButton;
+            let nextAction;
+
+            table.on('click', 'button[data-vendor-action="more"]', function () {
+                moreButton = this;
+                $('#acoesVendedorNome').text(this.dataset.nome);
+                actionsModal.show();
+            });
+
+            $(actionsModalElement).on('click', '[data-vendor-choice]', function () {
+                const row = moreButton.closest('tr');
+                const source = row.classList.contains('child') ? row.previousElementSibling : row;
+                nextAction = source.querySelector(`[data-vendor-action="${this.dataset.vendorChoice}"]`);
+                actionsModal.hide();
+            }).on('hidden.bs.modal', function () {
+                if (nextAction) {
+                    nextAction.click();
+                } else {
+                    moreButton?.focus();
+                }
+                nextAction = null;
+            });
+
             const vendorModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalVendedor'));
             const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhesVendedor'));
             let detailsRequestVersion = 0;
@@ -344,14 +376,11 @@
                 });
 
                 const actions = document.createElement('td');
-                const grupoAcoes = document.createElement('div');
-                grupoAcoes.className = 'mvc-vendedor-acoes';
-                const administrador = @Json.Serialize(User.IsInRole("Administrador"));
-                const acoes = administrador ? ['details', 'photo', 'edit', 'delete'] : ['details', 'photo'];
-                acoes.forEach(function (action) {
+                ['details', 'edit', 'photo', 'delete'].forEach(function (action) {
                     const button = document.createElement('button');
                     const title = action === 'details' ? 'Detalhes' : action === 'photo' ? 'Foto' : action === 'edit' ? 'Editar' : 'Excluir';
                     button.type = 'button';
+                    button.hidden = action !== 'details';
                     button.className = 'btn btn-light btn-sm custom-button venda-action-button' +
                         (action === 'edit' ? ' det_4' : action === 'delete' ? ' exc_5' : '');
                     button.dataset.vendorAction = action;
@@ -371,12 +400,20 @@
                     button.setAttribute('aria-label', action === 'photo'
                         ? `Gerenciar foto de ${vendedor.nomeCompleto}` : `${title} vendedor ${vendedor.nomeCompleto}`);
                     const icon = document.createElement('i');
-                    icon.className = action === 'details' ? 'fa-regular fa-address-card' : action === 'photo' ? 'fa-solid fa-camera' : action === 'edit' ? 'fa-solid fa-pencil' : 'fa-solid fa-trash';
+                    icon.className = action === 'details' ? 'fa-regular fa-window-maximize' : action === 'photo' ? 'fa-solid fa-camera' : action === 'edit' ? 'fa-solid fa-pencil' : 'fa-solid fa-trash';
                     icon.setAttribute('aria-hidden', 'true');
                     button.appendChild(icon);
-                    grupoAcoes.appendChild(button);
+                    actions.appendChild(button);
                 });
-                actions.appendChild(grupoAcoes);
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'btn btn-light btn-sm custom-button';
+                more.dataset.vendorAction = 'more';
+                more.dataset.nome = vendedor.nomeCompleto;
+                more.setAttribute('aria-label', `Mais ações para ${vendedor.nomeCompleto}`);
+                more.setAttribute('aria-haspopup', 'dialog');
+                more.textContent = 'Mais ações';
+                actions.appendChild(more);
                 row.appendChild(actions);
                 return row;
             }

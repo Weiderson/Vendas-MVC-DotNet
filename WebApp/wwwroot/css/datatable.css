@@ -56,44 +56,6 @@ table.dataTable.vendor-api-table th.vendor-compact,
 table.dataTable.vendor-api-table td.vendor-compact {
     width: 1%;
     white-space: nowrap;
-    padding-inline: .25rem;
-}
-
-.mvc-acoes-cabecalho,
-.mvc-listagem-filtros,
-.mvc-campos-filtro,
-.mvc-resultados {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: .65rem 1rem;
-}
-
-.mvc-listagem-filtros,
-.mvc-resultados {
-    padding: .85rem 1rem 0;
-    justify-content: space-between;
-}
-
-.mvc-campos-filtro { flex: 1 1 25rem; }
-.mvc-campos-filtro [data-mvc-busca] { flex: 1 1 14rem; max-width: 28rem; min-width: 0; }
-.mvc-campos-filtro .dt-search { display: grid; gap: .25rem; justify-content: stretch; }
-.mvc-campos-filtro .dt-search input { width: 100%; margin: 0; }
-[data-mvc-exportacao] { margin-inline-start: auto; }
-[data-mvc-contagem] { margin: 0; color: #4c6260; font-size: .9rem; }
-.mvc-resultados strong { font-variant-numeric: tabular-nums; }
-.mvc-total { margin-inline-start: auto; text-align: right; }
-.mvc-total small { display: block; }
-
-:is(.tela-listagem, .dashboard-vendedores) .dt-layout-row:not(:has(.dt-layout-cell > *)) {
-    display: none;
-}
-
-.mvc-vendedor-acoes { display: inline-flex; gap: .25rem; }
-
-@media (max-width: 520px) {
-    .mvc-acoes-cabecalho { margin-inline-start: auto; }
-    .mvc-vendedor-acoes { display: grid; grid-template-columns: repeat(2, max-content); }
 }
 
 div.dt-container div.dt-search {

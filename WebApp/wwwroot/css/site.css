@@ -845,17 +845,6 @@ table.dataTable#projecoesTabela {
     margin-bottom: .6rem;
 }
 
-.dashboard-detalhes-grid > section {
-    padding: .85rem;
-    border: 1px solid #d9e4e2;
-    border-radius: .65rem;
-    background: #f2f7f6;
-}
-
-#filtrosVendedores {
-    margin-top: .75rem;
-}
-
 @media (max-width: 900px) {
     .dashboard-metrics {
         grid-template-columns: repeat(2, minmax(0, 1fr));

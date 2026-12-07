@@ -121,9 +121,8 @@
                 <h2 id="tituloVendedores">Vendedores</h2>
                 <p id="contagemVendedores"></p>
             </div>
-            <div data-mvc-exportacao></div>
+            <div id="filtrosVendedores"></div>
         </div>
-        <div id="filtrosVendedores"></div>
 
         <form id="inactiveSellerFilter" method="get" action="@Url.Action("Index", "VendedorApp")"
               class="inactive-seller-filter">
@@ -235,7 +234,7 @@
         <summary>Detalhes da projeção</summary>
         <div class="dashboard-detalhes-grid">
             <section>
-                <h2>Maiores vendas do ano</h2>
+                <h2>Melhores desempenhos</h2>
                 <div id="melhoresDesempenhos">
                     @foreach (var item in listamelhoresvendedores
                         .Where(v => v.ValorTotal > 0)
@@ -263,7 +262,7 @@
                 </div>
             </section>
             <section>
-                <h2>Dados da projeção</h2>
+                <h2>Metas e premissas</h2>
                 <div>
                     <div class="dashboard-target-item">
                         <span>Meta por vendedor ativo</span>
@@ -374,7 +373,7 @@
             const table = $('#minhaTabela').DataTable({
                 responsive: true,
                 paging: true,
-                info: false,
+                info: true,
                 searching: true,
                 pageLength: 7,
                 lengthMenu: [
@@ -388,15 +387,11 @@
                             { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
                             { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } }
                         ]
-                    },
-                    topEnd: 'search',
-                    bottomStart: 'pageLength',
-                    bottomEnd: 'paging'
+                    }
                 },
                 columnDefs: [
                     { targets: [4, 6, 7, 8], orderable: false },
-                    { targets: [0, 1, 2, 3, 4], className: 'dt-left' },
-                    { targets: 5, className: 'dt-right' },
+                    { targets: [0, 1, 2, 3, 4, 5], className: 'dt-left' },
                     { targets: [6, 7, 8], className: 'dt-center' },
                     {
                         targets: 6,
@@ -481,8 +476,6 @@
                     yearSelect.prop('disabled', false);
                 });
             });
-
-            window.organizarListagemMvc(table, document.querySelector('.dashboard-vendedores'));
 
             $(document).on('click', 'button[data-table-action="details"]', function () {
                 const vendedorId = $(this).data('vendedor-id');
