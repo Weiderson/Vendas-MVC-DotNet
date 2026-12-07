@@ -1,0 +1,96 @@
+@model WebApp.Controllers.DemonstracaoController.Painel
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Demonstração";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var realizado = Model.Total / Model.Meta;
+    var larguraProgresso = Math.Clamp(realizado * 100, 0, 100).ToString("0.##", CultureInfo.InvariantCulture);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/datatable/datatables.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/datatable.css" asp-append-version="true" />
+}
+
+<div class="site-container painel-vendas">
+    <div class="tela-cabecalho">
+        <div>
+            <h1 class="h3 page-section-title">Projeção de vendas</h1>
+            <p class="text-muted mb-0">Demonstração com dados fictícios</p>
+        </div>
+        <form method="get" asp-controller="Demonstracao" asp-action="Index" class="d-flex align-items-end gap-2">
+            <div>
+                <label class="form-label" for="anoDemonstracao">Ano</label>
+                <select class="form-select" id="anoDemonstracao" name="ano">
+                    @foreach (var ano in Model.Anos)
+                    {
+                        <option value="@ano" selected="@(ano == Model.Ano)">@ano</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn btn-outline-secondary">Aplicar</button>
+        </form>
+    </div>
+
+    <section class="card mb-3" aria-labelledby="resultadoDemonstracao">
+        <div class="card-body">
+            <h2 class="h5" id="resultadoDemonstracao">Resultado de @Model.Ano</h2>
+            <dl class="d-flex flex-wrap gap-4 mb-3">
+                <div><dt>Realizado</dt><dd class="mb-0">@Model.Total.ToString("C2", cultura)</dd></div>
+                <div><dt>Meta</dt><dd class="mb-0">@Model.Meta.ToString("C2", cultura)</dd></div>
+                <div><dt>Vendedores</dt><dd class="mb-0">@Model.Vendedores.Count</dd></div>
+            </dl>
+            <div class="dashboard-progress-values">
+                <span id="tituloProgressoDemonstracao">Progresso da meta</span>
+                <strong>@realizado.ToString("P0", cultura)</strong>
+            </div>
+            <div id="progressoDemonstracao" class="dashboard-progress-track" role="progressbar"
+                 aria-labelledby="tituloProgressoDemonstracao" aria-valuenow="@larguraProgresso"
+                 aria-valuetext="@(realizado.ToString("P0", cultura)) da meta alcançada">
+                <div class="dashboard-progress-fill" style="width: @(larguraProgresso)%"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="vendedoresDemonstracao">
+        <div class="card-header"><h2 class="h5 fw-normal mb-0" id="vendedoresDemonstracao">Vendedores</h2></div>
+        <table id="tabelaDemonstracao" class="row-border cell-border compact stripe responsive table text-start">
+            <caption class="visually-hidden">Vendedores fictícios e seus resultados em @Model.Ano</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Vendedor</th>
+                    <th scope="col">Grupo</th>
+                    <th scope="col">Realizado</th>
+                    <th scope="col">Meta</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var vendedor in Model.Vendedores)
+                {
+                    <tr>
+                        <td><a asp-action="Detalhes" asp-route-id="@vendedor.Id" asp-route-ano="@Model.Ano">@vendedor.Nome</a></td>
+                        <td>@vendedor.Grupo</td>
+                        <td data-order="@vendedor.Total.ToString(CultureInfo.InvariantCulture)">@vendedor.Total.ToString("C2", cultura)</td>
+                        <td data-order="@vendedor.Meta.ToString(CultureInfo.InvariantCulture)">@vendedor.Meta.ToString("C2", cultura)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/script/datatable/datatables.min.js" asp-append-version="true"></script>
+    <script>
+        $(function () {
+            $('#tabelaDemonstracao').DataTable({
+                responsive: true,
+                paging: false,
+                info: false,
+                order: [[2, 'desc']],
+                language: { url: '@Url.Content("~/script/datatable/pt-BR.json")' }
+            });
+        });
+    </script>
+}

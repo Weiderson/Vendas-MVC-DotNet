@@ -176,6 +176,7 @@ namespace WebApp.Controllers
             }
         }
 
+        // A alteração já foi salva quando tentamos recarregar a lista.
         private async Task<IActionResult> AtualizarListaAposOperacaoAsync()
         {
             try
@@ -190,7 +191,7 @@ namespace WebApp.Controllers
                 return Json(new
                 {
                     operacaoConcluida = true,
-                    message = "A operação foi concluída, mas a lista não pôde ser atualizada. Recarregue a página."
+                    message = "Alteração salva. Recarregue a página para atualizar a lista."
                 });
             }
         }
@@ -205,6 +206,7 @@ namespace WebApp.Controllers
                     valor = venda.Valor,
                     valorCurrency = venda.ValorCurrency,
                     vendedorNome = venda.VendedorNome,
+                    grupoVendedor = venda.GrupoVendedor,
                     vendedorId = venda.VendedorId,
                     dtInclusao = venda.DtInclusao,
                     dtInclusaoStr = venda.DtInclusaoStr

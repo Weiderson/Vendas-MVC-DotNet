@@ -109,7 +109,7 @@ public sealed class PainelVendedoresTests : IDisposable
 
         var resultado = await new PainelVendedoresService(db).ObterAsync(false, ano);
         Assert.Equal(3_000_000_000L, resultado.Projecao);
-        Assert.Equal(primeira.DtInclusao, Assert.Single(resultado.Vendedores).DtExclusaoV);
+        Assert.Equal(primeira.DtInclusao, Assert.Single(resultado.Vendedores).DataPrimeiraVenda);
     }
 
     private static WebApp.Models.Vendedor Vendedor(string situacao, string nome) => new()

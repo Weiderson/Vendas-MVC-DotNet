@@ -1,4 +1,4 @@
-﻿@using System.Globalization
+@using System.Globalization
 @using System.Text.Json
 @model IEnumerable<WebApp.ViewModels.VendedorVM>
 
@@ -41,6 +41,8 @@
     int anoSelecionado = Convert.ToInt32(ViewData["anoSelecionado"] ?? anoAtual);
     IReadOnlyList<int> anosComVendas = ViewData["anosComVendas"] as IReadOnlyList<int>
         ?? Array.Empty<int>();
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var metaAnualCurrency = projecao > 0 ? projecao.ToString("C0", cultura) : "Não definida";
     decimal percentualMeta = projecao > 0 ? totalvendaNumerico / projecao : 0;
     decimal valorRestante = projecao > totalvendaNumerico ? projecao - totalvendaNumerico : 0;
     string valorRestanteCurrency = valorRestante.ToString("C0", new CultureInfo("pt-BR", false));
@@ -55,162 +57,73 @@
     <link rel="stylesheet" href="~/css/datatable.css" asp-append-version="true" />
 }
 
-<div class="site-container">
-
-    <div class="alert alert-light alert-dismissible fade show connection-status projection-status" role="status">
-        <span class="connection-status-content">
-            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
-            <span><span class="textdot">PROJEÇÃO</span> consulta os dados diretamente no banco.</span>
-        </span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
-    </div>
-
-    <div class="dashboard-year-filter">
-        <label for="anoVendas">Ano das vendas</label>
-        <select id="anoVendas" class="form-select dashboard-year-select">
-            @foreach (var anoVenda in anosComVendas)
-            {
-                <option value="@anoVenda" selected="@(anoVenda == anoSelecionado)">
-                    @anoVenda
-                </option>
-            }
-        </select>
-    </div>
-
-    <div class="row">        
-        <!-- Card 1 -->
-        <div class="col-md-4 mb-4">
-            <div class="card">
-                
-                <div class="card-header cardchat bg-opacity-10 text-center">
-                    <i class="fa-solid fa-coins" aria-hidden="true"></i>
-                    <span id="tituloVendasAno">Vendas realizadas em @anoSelecionado</span>
-                </div>
-                
-                <div class="card-body dashboard-summary">
-                    <div class="dashboard-summary-value">
-                        <h3 id="totalVendasAtivas" class="font-venda mb-0">@totalvenda</h3>
-                        <span id="resumoMetaAnual" class="dashboard-meta-summary">
-                            @(projecao > 0 ? $"{percentualMeta.ToString("P1", new CultureInfo("pt-BR", false))} da meta anual" : "Meta anual não definida")
-                        </span>
-                    </div>
-                    <hr>
-                    <h5 class="text-start">Melhores desempenhos:</h5>
-                    <div id="melhoresDesempenhos">
-                    @foreach (var item in listamelhoresvendedores
-                        .Where(v => v.ValorTotal > 0)
-                        .Take(3)
-                        .Select((value, index) => new { index, value }))
-                    {
-                        decimal percentualIndividual = projecaoindividual > 0
-                            ? item.value.ValorTotal / projecaoindividual
-                            : 0;
-                        <p class="dashboard-ranking-row">
-                            <span class="dashboard-ranking-name">
-                                @(item.index + 1)°
-                                <button type="button" class="btn btn-link p-0 text-start"
-                                        data-table-action="details" data-vendedor-id="@item.value.Id"
-                                        aria-label="Detalhes do progresso de vendas de @item.value.NomeCompleto">@item.value.NomeCompleto</button>
-                            </span>
-                            <span class="dashboard-ranking-value">
-                                <span class="font-venda">@item.value.ValorTotalCurrency</span>
-                                <span class="dashboard-ranking-percent">
-                                    @percentualIndividual.ToString("P0", new CultureInfo("pt-BR", false))
-                                </span>
-                            </span>
-                        </p>
-                    }
-                    </div>
-                </div>
-            </div>
+<div class="site-container painel-vendas painel-projecao">
+    <header class="tela-cabecalho">
+        <h1>Projeção de vendas</h1>
+        <div class="dashboard-year-filter">
+            <label for="anoVendas">Ano</label>
+            <select id="anoVendas" class="form-select dashboard-year-select">
+                @foreach (var anoVenda in anosComVendas)
+                {
+                    <option value="@anoVenda" selected="@(anoVenda == anoSelecionado)">@anoVenda</option>
+                }
+            </select>
         </div>
-        <!-- Card 2 -->
-        <div class="col-md-4 mb-4">
-            <div class="card">
-                <div class="card-header cardchat text-center">
-                    <i class="fa-solid fa-chart-bar" aria-hidden="true"></i> Progresso da meta
-                </div>
-                <div class="card-body dashboard-progress">
-                    <div class="dashboard-progress-values">
-                        <span>Realizado</span>
-                        <strong id="percentualMetaAnual">@(projecao > 0 ? percentualMeta.ToString("P1", new CultureInfo("pt-BR", false)) : "—")</strong>
-                    </div>
-                    <div class="dashboard-progress-track"
-                         role="progressbar"
-                         aria-label="Progresso da meta anual"
-                         aria-valuemin="0"
-                         aria-valuemax="100"
-                         aria-valuenow="@larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)"
-                         aria-valuetext="@(projecao > 0 ? percentualMeta.ToString("P1", new CultureInfo("pt-BR", false)) : "Meta anual não definida")">
-                        <div id="barraMetaAnual"
-                             class="dashboard-progress-fill @(percentualMeta >= 1 ? "dashboard-progress-complete" : "")"
-                             style="width: @larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)%"></div>
-                    </div>
-                    <div class="dashboard-progress-legend">
-                        <span id="vendasRealizadasProgress">@totalvenda</span>
-                        <span id="metaAnualProgress">@(projecao > 0 ? projecao.ToString("C0", new CultureInfo("pt-BR", false)) : "Não definida")</span>
-                    </div>
-                    <p id="valorRestanteMeta" class="dashboard-progress-remaining">
-                        <span id="valorRestanteMetaTexto">@(projecao <= 0
-                            ? "Meta anual não definida."
-                            : valorRestante > 0 ? $"Faltam {valorRestanteCurrency} para atingir a meta" : "Meta anual atingida")</span>
-                        <a id="cadastrarMetaAnual" href="@Url.Action("Index", "ProjecaoApi", new { ano = anoSelecionado })"
-                           class="anewcolor" hidden="@(projecao > 0)">Definir meta</a>
-                    </p>
-                </div>
-            </div>
-        </div>        
-        <!-- Card 3 -->
-        <div class="col-md-4 mb-4">
-            <div class="card text-end">
-                <div class="card-header cardchat text-center">
-                    <i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Metas e premissas
-                </div>
-                <div class="card-body dashboard-targets">
-                    <div class="dashboard-target-item">
-                        <span>Meta anual</span>
-                        <a id="metaAnualEdit"
-                                class="dashboard-target-edit"
-                                href="@Url.Action("Index", "ProjecaoApi", new { ano = anoSelecionado })"
-                                title="Gerenciar meta na API PROJEÇÃO"
-                                aria-label="Gerenciar meta anual na API PROJEÇÃO">
-                            <strong id="metaAnual" class="font-projecao">@(projecao > 0 ? projecao.ToString("C0", new CultureInfo("pt-BR", false)) : "Não definida")</strong>
-                            <i class="fa-solid fa-pencil" aria-hidden="true"></i>
-                        </a>
-                    </div>
-                    <div class="dashboard-target-item">
-                        <span>Meta por vendedor ativo</span>
-                        <strong id="projecaoIndividual" class="font-projecao">@projecaoindividual.ToString("C", new CultureInfo("pt-BR", false))</strong>
-                    </div>
-                    <div class="dashboard-target-item">
-                        <span>Meta individual original</span>
-                        <strong id="metaIndividualOriginal" class="font-projecao">@Html.Raw(string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecaoIndividualOriginal))</strong>
-                    </div>
-                    <hr>
-                    <p class="dashboard-target-detail">
-                        <strong id="quantidadeVendedoresAtivos">@qtdvendedores</strong>
-                        vendedores ativos usados no cálculo
-                    </p>
-                    <p class="dashboard-target-detail">
-                        <strong id="quantidadeVendedoresPlanejada">@qtdvendedoresPlanejada</strong>
-                        vendedores planejados no início do ano
-                    </p>
-                    <p class="var2">
-                        Vendas no ano de vendedores inativos: <strong id="vendasInativosAno">@vendasInativosAnoCurrency</strong>
-                    </p>
-                    <p class="var2">
-                        A meta vigente é o saldo da meta anual, descontadas as vendas dos inativos,
-                        dividido pelos vendedores ativos.
-                    </p>
-                </div>
-            </div>
-        </div>   
+    </header>
+
+    <div class="dashboard-links" aria-label="Atalhos da projeção">
+        <a class="btn dashboard-link" asp-controller="VendaApi" asp-action="Index" asp-route-ano="@anoSelecionado" data-painel-ano>Vendas do ano</a>
+        @if (User.IsInRole("Administrador"))
+        {
+            <a id="metaAnualEdit" class="btn dashboard-link dashboard-link-primary"
+               asp-controller="ProjecaoApi" asp-action="Index" asp-route-ano="@anoSelecionado" data-painel-ano>
+                @(projecao > 0 ? "Editar meta" : "Definir meta")
+            </a>
+        }
+        <a class="btn dashboard-link" asp-controller="VendedorApi" asp-action="Index">Cadastro de vendedores</a>
     </div>
-    <br />
-    <div class="card">
-        <div class="card-header">
-            <h2 class="h5 fw-normal mb-0 page-section-title">Progresso de Vendas por Vendedor</h2>
+
+    <dl class="dashboard-metrics" id="resumoProjecao" aria-label="Resumo de @anoSelecionado">
+        <div class="dashboard-kpi dashboard-kpi-total">
+            <dt>Total vendido</dt>
+            <dd id="totalVendasAtivas">@totalvenda</dd>
         </div>
+        <div class="dashboard-kpi">
+            <dt>Meta anual</dt>
+            <dd id="metaAnual">@metaAnualCurrency</dd>
+        </div>
+        <div class="dashboard-kpi">
+            <dt>Falta para a meta</dt>
+            <dd id="valorRestanteMetaTexto">@(projecao > 0 ? valorRestanteCurrency : "—")</dd>
+        </div>
+    </dl>
+
+    <section class="card dashboard-meta" aria-labelledby="tituloProgressoMeta">
+        <div class="dashboard-progress-values">
+            <div>
+                <h2 id="tituloProgressoMeta">Progresso da meta</h2>
+                <p id="descricaoProgressoMeta">@(projecao > 0 ? $"{totalvenda} de {metaAnualCurrency}" : "Meta anual não definida.")</p>
+            </div>
+            <strong id="percentualMetaAnual" hidden="@(projecao <= 0)">@percentualMeta.ToString("P1", cultura)</strong>
+        </div>
+        <div id="progressoMeta" class="dashboard-progress-track" role="progressbar" aria-labelledby="tituloProgressoMeta"
+             aria-valuemin="0" aria-valuemax="100" hidden="@(projecao <= 0)"
+             aria-valuenow="@larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)"
+             aria-valuetext="@percentualMeta.ToString("P1", cultura)">
+            <div id="barraMetaAnual" class="dashboard-progress-fill @(percentualMeta >= 1 ? "dashboard-progress-complete" : "")"
+                 style="width: @larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)%"></div>
+        </div>
+    </section>
+
+    <section class="card dashboard-vendedores" aria-labelledby="tituloVendedores">
+        <div class="dashboard-vendedores-titulo">
+            <div>
+                <h2 id="tituloVendedores">Vendedores</h2>
+                <p id="contagemVendedores"></p>
+            </div>
+            <div id="filtrosVendedores"></div>
+        </div>
+
         <form id="inactiveSellerFilter" method="get" action="@Url.Action("Index", "VendedorApp")"
               class="inactive-seller-filter">
             <input type="hidden" name="ano" id="anoFiltro" value="@anoSelecionado" />
@@ -315,7 +228,70 @@
                 }
             </tbody>
         </table>
-    </div>
+    </section>
+
+    <details class="card dashboard-disclosure dashboard-detalhes">
+        <summary>Detalhes da projeção</summary>
+        <div class="dashboard-detalhes-grid">
+            <section>
+                <h2>Melhores desempenhos</h2>
+                <div id="melhoresDesempenhos">
+                    @foreach (var item in listamelhoresvendedores
+                        .Where(v => v.ValorTotal > 0)
+                        .Take(3)
+                        .Select((value, index) => new { index, value }))
+                    {
+                        decimal percentualIndividual = projecaoindividual > 0
+                            ? item.value.ValorTotal / projecaoindividual
+                            : 0;
+                        <p class="dashboard-ranking-row">
+                            <span class="dashboard-ranking-name">
+                                @(item.index + 1)°
+                                <button type="button" class="btn btn-link p-0 text-start"
+                                        data-table-action="details" data-vendedor-id="@item.value.Id"
+                                        aria-label="Detalhes do progresso de vendas de @item.value.NomeCompleto">@item.value.NomeCompleto</button>
+                            </span>
+                            <span class="dashboard-ranking-value">
+                                <span class="font-venda">@item.value.ValorTotalCurrency</span>
+                                <span class="dashboard-ranking-percent">
+                                    @percentualIndividual.ToString("P0", new CultureInfo("pt-BR", false))
+                                </span>
+                            </span>
+                        </p>
+                    }
+                </div>
+            </section>
+            <section>
+                <h2>Metas e premissas</h2>
+                <div>
+                    <div class="dashboard-target-item">
+                        <span>Meta por vendedor ativo</span>
+                        <strong id="projecaoIndividual" class="font-projecao">@projecaoindividual.ToString("C", new CultureInfo("pt-BR", false))</strong>
+                    </div>
+                    <div class="dashboard-target-item">
+                        <span>Meta individual original</span>
+                        <strong id="metaIndividualOriginal" class="font-projecao">@Html.Raw(string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecaoIndividualOriginal))</strong>
+                    </div>
+                    <hr>
+                    <p class="dashboard-target-detail">
+                        <strong id="quantidadeVendedoresAtivos">@qtdvendedores</strong>
+                        vendedores ativos usados no cálculo
+                    </p>
+                    <p class="dashboard-target-detail">
+                        <strong id="quantidadeVendedoresPlanejada">@qtdvendedoresPlanejada</strong>
+                        vendedores planejados no início do ano
+                    </p>
+                    <p class="var2">
+                        Vendas no ano de vendedores inativos: <strong id="vendasInativosAno">@vendasInativosAnoCurrency</strong>
+                    </p>
+                    <p class="var2">
+                        A meta vigente é o saldo da meta anual, descontadas as vendas dos inativos,
+                        dividido pelos vendedores ativos.
+                    </p>
+                </div>
+            </section>
+        </div>
+    </details>
 </div>
 
 <div class="modal fade listagem-modal" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
@@ -429,16 +405,23 @@
                     }
                 ],
                 order: [[5, 'desc']],
+                drawCallback: function () {
+                    const info = this.api().page.info();
+                    document.getElementById('contagemVendedores').textContent =
+                        `${info.recordsDisplay} de ${info.recordsTotal} na seleção`;
+                },
                 initComplete: function () {
                     const container = this.api().table().container();
                     const search = container.querySelector('.dt-search');
-                    const inactiveSellerFilter = document.getElementById('inactiveSellerFilter');
-                    if (search && inactiveSellerFilter) {
-                        search.prepend(inactiveSellerFilter);
+                    if (search) {
+                        search.append(document.getElementById('inactiveSellerFilter'));
+                        document.getElementById('filtrosVendedores').append(search);
                     }
                 },
                 language: {
-                    url: '@Url.Content("~/script/datatable/pt-BR.json")'
+                    url: '@Url.Content("~/script/datatable/pt-BR.json")',
+                    search: 'Buscar vendedor _INPUT_',
+                    searchPlaceholder: 'Nome ou e-mail'
                 }
             });
 
@@ -480,10 +463,11 @@
                     url.searchParams.set('ano', String(painel.anoSelecionado));
                     window.history.replaceState({}, '', url);
                     document.getElementById('anoFiltro').value = painel.anoSelecionado;
-                    const projectionUrl = new URL($('#metaAnualEdit').attr('href'), window.location.origin);
-                    projectionUrl.searchParams.set('ano', String(painel.anoSelecionado));
-                    $('#metaAnualEdit').attr('href', projectionUrl.toString());
-                    $('#cadastrarMetaAnual').attr('href', projectionUrl.toString());
+                    document.querySelectorAll('[data-painel-ano]').forEach(function (link) {
+                        const destination = new URL(link.href);
+                        destination.searchParams.set('ano', String(painel.anoSelecionado));
+                        link.href = destination.href;
+                    });
                 }).fail(function () {
                     window.location.assign('@Url.Action("Index", "VendedorApp")' +
                         '?ano=' + encodeURIComponent(selectedYear) +
@@ -503,10 +487,22 @@
                 detailsModal.show();
                 $.get(detailsUrl).done(function (response) {
                     if (requestVersion === detailsRequestVersion) $('#DivConteudo').html(response);
-                }).fail(function () {
-                    if (requestVersion === detailsRequestVersion) {
-                        $('#DivConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes das vendas. Tente novamente.<button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button></div>');
+                }).fail(function (xhr) {
+                    if (requestVersion !== detailsRequestVersion) {
+                        return;
                     }
+
+                    if (xhr.status === 401) {
+                        const login = new URL('@Url.Action("Login", "Account")', window.location.href);
+                        login.searchParams.set('returnUrl', window.location.pathname + window.location.search);
+                        const aviso = $('<div>', { class: 'alert alert-warning mb-0', role: 'alert' })
+                            .text('Sua sessão expirou. ')
+                            .append($('<a>', { class: 'alert-link', href: login.href, text: 'Entrar novamente' }));
+                        $('#DivConteudo').empty().append(aviso);
+                        return;
+                    }
+
+                    $('#DivConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes das vendas. Tente novamente.<button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button></div>');
                 });
             });
 
@@ -691,8 +687,7 @@
             }
 
             function updateDashboard(painel) {
-                document.getElementById('tituloVendasAno').textContent =
-                    `Vendas realizadas em ${painel.anoSelecionado}`;
+                document.getElementById('resumoProjecao').setAttribute('aria-label', `Resumo de ${painel.anoSelecionado}`);
                 document.getElementById('totalVendasAtivas').textContent = painel.totalVendasAtivasCurrency;
                 document.getElementById('projecaoIndividual').textContent = painel.projecaoIndividualCurrency;
                 document.getElementById('quantidadeVendedoresAtivos').textContent =
@@ -705,50 +700,41 @@
                 document.getElementById('vendasInativosAno').textContent =
                     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
                         .format(Number(painel.vendasInativosAno));
-                document.getElementById('metaAnual').textContent =
-                    Number(painel.projecao) > 0
-                        ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-                            .format(Number(painel.projecao))
-                        : 'Não definida';
-
                 const annualSales = Number(painel.totalVendasAtivas);
                 const projection = Number(painel.projecao);
-                const percentage = projection > 0 ? annualSales / projection : 0;
-                const remaining = projection > annualSales ? projection - annualSales : 0;
+                const hasGoal = projection > 0;
+                const percentage = hasGoal ? annualSales / projection : 0;
+                const remaining = Math.max(projection - annualSales, 0);
+                const currency = new Intl.NumberFormat('pt-BR', {
+                    style: 'currency', currency: 'BRL', maximumFractionDigits: 0
+                });
+                const goalText = hasGoal ? currency.format(projection) : 'Não definida';
                 const percentageText = new Intl.NumberFormat('pt-BR', {
-                    style: 'percent',
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 1
+                    style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1
                 }).format(percentage);
-                const remainingText = new Intl.NumberFormat('pt-BR', {
-                    style: 'currency',
-                    currency: 'BRL',
-                    maximumFractionDigits: 0
-                }).format(remaining);
-                const progressWidth = Math.min(Math.max(percentage * 100, 0), 100);
+                const progressWidth = Math.min(Math.max(percentage * 100, 0), 100).toFixed(1);
 
-                document.getElementById('resumoMetaAnual').textContent =
-                    projection > 0 ? `${percentageText} da meta anual` : 'Meta anual não definida';
-                document.getElementById('percentualMetaAnual').textContent = projection > 0 ? percentageText : '—';
-                document.getElementById('barraMetaAnual').style.width =
-                    `${progressWidth.toFixed(1)}%`;
-                document.getElementById('barraMetaAnual').classList.toggle(
-                    'dashboard-progress-complete',
-                    percentage >= 1);
-                document.querySelector('.dashboard-progress-track')
-                    .setAttribute('aria-valuenow', progressWidth.toFixed(1));
-                document.querySelector('.dashboard-progress-track')
-                    .setAttribute('aria-valuetext', projection > 0 ? percentageText : 'Meta anual não definida');
-                document.getElementById('vendasRealizadasProgress').textContent =
-                    painel.totalVendasAtivasCurrency;
-                document.getElementById('metaAnualProgress').textContent = projection > 0
-                    ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(projection)
-                    : 'Não definida';
-                document.getElementById('valorRestanteMetaTexto').textContent =
-                    projection <= 0 ? 'Meta anual não definida.' : remaining > 0
-                        ? `Faltam ${remainingText} para atingir a meta`
-                        : 'Meta anual atingida';
-                document.getElementById('cadastrarMetaAnual').hidden = projection > 0;
+                document.getElementById('metaAnual').textContent = goalText;
+                document.getElementById('valorRestanteMetaTexto').textContent = hasGoal ? currency.format(remaining) : '—';
+                document.getElementById('descricaoProgressoMeta').textContent = hasGoal
+                    ? `${painel.totalVendasAtivasCurrency} de ${goalText}`
+                    : 'Meta anual não definida.';
+                const editGoal = document.getElementById('metaAnualEdit');
+                if (editGoal) {
+                    editGoal.textContent = hasGoal ? 'Editar meta' : 'Definir meta';
+                }
+
+                const percentageLabel = document.getElementById('percentualMetaAnual');
+                percentageLabel.textContent = percentageText;
+                percentageLabel.hidden = !hasGoal;
+                const progress = document.getElementById('progressoMeta');
+                progress.hidden = !hasGoal;
+                progress.setAttribute('aria-valuenow', progressWidth);
+                progress.setAttribute('aria-valuetext', percentageText);
+                const progressFill = document.getElementById('barraMetaAnual');
+                progressFill.style.width = `${progressWidth}%`;
+                progressFill.classList.toggle('dashboard-progress-complete', percentage >= 1);
+
 
                 const bestSellers = document.getElementById('melhoresDesempenhos');
                 while (bestSellers.firstChild) {

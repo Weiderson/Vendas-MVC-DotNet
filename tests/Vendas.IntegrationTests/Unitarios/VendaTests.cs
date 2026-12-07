@@ -8,6 +8,7 @@ using WebApi.Domain.Model;
 using WebApi.Infrastructure;
 using WebApp.Services;
 using WebApp.ViewModels;
+using HoraBrasil = WebApi.Infrastructure.HoraBrasil;
 
 namespace Vendas.IntegrationTests.Unitarios;
 
@@ -95,6 +96,81 @@ public sealed class VendaTests : IDisposable
         });
 
         Assert.IsType<BadRequestObjectResult>(resultado);
+    }
+
+    [Fact]
+    public async Task CadastroSemDataUsaDiaComercialDeBrasilia()
+    {
+        var vendedor = VendedorAtivo();
+        db.Vendedores.Add(vendedor);
+        await db.SaveChangesAsync();
+        var controller = new VendaController(db, NullLogger<VendaController>.Instance);
+
+        var resultado = await controller.Add(new Venda
+        {
+            VendedorId = vendedor.Id!.Value,
+            Descricao = "Venda sem data",
+            Valor = 100
+        });
+
+        Assert.IsType<OkResult>(resultado);
+        Assert.Equal(HoraBrasil.Hoje, (await db.Vendas.AsNoTracking().SingleAsync()).DtInclusao);
+    }
+
+    [Fact]
+    public async Task EdicaoSemDataPreservaDiaComercialOriginal()
+    {
+        var vendedor = VendedorAtivo();
+        db.Vendedores.Add(vendedor);
+        await db.SaveChangesAsync();
+        var venda = VendaValida(vendedor.Id!.Value);
+        var diaOriginal = HoraBrasil.Hoje.AddDays(-5);
+        venda.DtInclusao = diaOriginal;
+        db.Vendas.Add(venda);
+        await db.SaveChangesAsync();
+        var controller = new VendaController(db, NullLogger<VendaController>.Instance);
+
+        var resultado = await controller.Update(new Venda
+        {
+            Id = venda.Id,
+            VendedorId = vendedor.Id.Value,
+            Descricao = "Alterada",
+            Valor = 200
+        });
+
+        Assert.IsType<OkResult>(resultado);
+        var registrada = await db.Vendas.AsNoTracking().SingleAsync();
+        Assert.Equal(diaOriginal, registrada.DtInclusao);
+        Assert.Equal("Alterada", registrada.Descricao);
+    }
+
+    [Fact]
+    public async Task EdicaoConcorrenteNaoReverteExclusaoDeVenda()
+    {
+        var vendedor = VendedorAtivo();
+        db.Vendedores.Add(vendedor);
+        await db.SaveChangesAsync();
+        var venda = VendaValida(vendedor.Id!.Value);
+        db.Vendas.Add(venda);
+        await db.SaveChangesAsync();
+        var controller = new VendaController(db, NullLogger<VendaController>.Instance);
+        var options = new DbContextOptionsBuilder<SqliteContext>().UseSqlite(connection).Options;
+        await using var dbExclusao = new SqliteContext(options);
+        var controllerExclusao = new VendaController(dbExclusao, NullLogger<VendaController>.Instance);
+
+        Assert.IsType<OkResult>(await controllerExclusao.Delete(venda.Id!.Value));
+        var resultado = await controller.Update(new Venda
+        {
+            Id = venda.Id,
+            VendedorId = vendedor.Id.Value,
+            Descricao = "Alterada",
+            Valor = 200
+        });
+
+        Assert.IsType<ConflictObjectResult>(resultado);
+        var registrada = await db.Vendas.AsNoTracking().SingleAsync();
+        Assert.NotNull(registrada.DtExclusao);
+        Assert.Equal(100m, registrada.Valor);
     }
 
     [Fact]

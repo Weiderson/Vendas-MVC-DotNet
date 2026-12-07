@@ -18,7 +18,7 @@ namespace WebApi.Domain.Model
         public Decimal Valor { get; set; }      
 
         [SwaggerIgnore]
-        public DateTime DtInclusao { get; set; } = DateTime.UtcNow;
+        public DateTime DtInclusao { get; set; }
 
         [SwaggerIgnore]
         public DateTime? DtAlteracao { get; set; }

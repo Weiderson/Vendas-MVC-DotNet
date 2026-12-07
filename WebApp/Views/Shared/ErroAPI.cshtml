@@ -11,8 +11,8 @@
                 <i class="fa-solid fa-triangle-exclamation"></i>
             </span>
             <div>
-                <h1 id="api-error-title">Ocorreu um erro durante a requisição.</h1>
-                <p>A solicitação não pôde ser concluída. Consulte o código e a orientação abaixo.</p>
+                <h1 id="api-error-title">A solicitação não foi concluída.</h1>
+                <p>Confira os detalhes abaixo.</p>
             </div>
         </header>
 
@@ -42,19 +42,19 @@
                     @switch (Model.StatusCode)
                     {
                         case 500:
-                            <p><strong>500 — Erro interno do servidor:</strong> ocorreu uma falha durante o processamento. Consulte os logs do servidor e, em ambiente local, confirme se a API e suas dependências estão disponíveis.</p>
+                            <p><strong>500 — Erro interno do servidor:</strong> o servidor encontrou um erro. Se o problema continuar, consulte os logs da aplicação.</p>
                             break;
                         case 501:
                             <p><strong>501 — Não implementado:</strong> o servidor não oferece suporte ao recurso solicitado.</p>
                             break;
                         case 502:
-                            <p><strong>502 — Gateway inválido:</strong> o servidor recebeu uma resposta inválida de outro serviço.</p>
+                            <p><strong>502 — Falha ao consultar a API:</strong> verifique se a API está em execução.</p>
                             break;
                         case 503:
                             <p><strong>503 — Serviço indisponível:</strong> tente novamente mais tarde.</p>
                             break;
                         case 504:
-                            <p><strong>504 — Tempo limite excedido:</strong> outro serviço não respondeu a tempo.</p>
+                            <p><strong>504 — A resposta demorou:</strong> tente novamente.</p>
                             break;
                         case 505:
                             <p><strong>505 — Versão HTTP não suportada.</strong></p>

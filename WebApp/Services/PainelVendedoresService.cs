@@ -78,7 +78,7 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
                 Relacionamento = vendedor.Relacionamento,
                 DtInclusao = vendedor.DtInclusao,
                 DtExclusao = vendedor.DtExclusao,
-                DtExclusaoV = primeiraVenda,
+                DataPrimeiraVenda = primeiraVenda,
                 Situacao = vendedor.Situacao,
                 ValorTotal = total
             }).ToListAsync(cancellationToken);
@@ -123,6 +123,7 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
             .Where(vendedor => vendedor.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase))
             .Sum(vendedor => vendedor.ValorTotal);
 
+        // As vendas dos inativos contam no ano. Só o saldo da meta é redistribuído entre os ativos.
         var saldoMetaAtivos = Math.Max(Convert.ToDecimal(projecao) - vendasInativosAno, 0m);
         var projecaoIndividual = quantidadeVendedoresAtivos > 0
             ? Convert.ToInt64(Math.Floor(saldoMetaAtivos / quantidadeVendedoresAtivos))

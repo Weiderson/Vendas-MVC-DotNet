@@ -8,9 +8,9 @@
     height: 3.5rem;
     margin: 0.25rem auto 0;
     place-items: center;
-    color: #3f3772;
-    background: #f0eef8;
-    border: 1px solid #ddd8ef;
+    color: var(--account-accent);
+    background: #eaf6ef;
+    border: 1px solid var(--account-line);
     border-radius: 50%;
 }
 
@@ -27,27 +27,24 @@
     font-weight: 500;
     font-size: 1rem;
     line-height: 1.55;
-    color: #3f3772;
+    color: var(--account-muted);
 }
 
 hr.config1 {
-    border-top: 2px medium azure;
+    border-top: 1px solid var(--account-line);
+    opacity: 1;
     margin: 10px 0px 35px 0px;
 }
 
 hr.config2 {
-    border-top: 2px medium azure;
+    border-top: 1px solid var(--account-line);
+    opacity: 1;
     margin: 27px 0px 10px 0px;
 }
 
-.text_sh2 {
-    color: #3f3772 !important;
-    text-shadow: 2px 2px 2px white, 0 0 1px white, 0 0 1px #3f3772;
-}
-
-.text_sh4 {
-    color: #3f3772;
-    text-shadow: 2px 2px 2px white, 0 0 1px white, 0 0 1px #3f3772;
+.footer .text_sh2 {
+    color: #285745 !important;
+    text-shadow: none;
 }
 
 .input-sm {
@@ -65,29 +62,94 @@ hr.config2 {
 }
 
 .account-card {
+    --account-text: #142b2a;
+    --account-muted: #426053;
+    --account-accent: #09624f;
+    --account-action: #21735c;
+    --account-action-hover: #175d49;
+    --account-line: #d0e8db;
+    --account-focus: rgb(33 115 92 / 24%);
     width: 100%;
     max-width: 400px;
     padding: 20px 24px;
-    background-color: transparent;
+    color: var(--account-text);
+    background-color: #f7faf8;
+    border-color: var(--account-line);
     opacity: 1;
 }
 
 .account-card .btn-light {
+    --bs-btn-color: var(--account-accent);
+    --bs-btn-bg: #eef7f0;
+    --bs-btn-border-color: #b9d5c5;
+    --bs-btn-hover-color: var(--account-accent);
+    --bs-btn-hover-bg: #ddf0e3;
+    --bs-btn-hover-border-color: #b9d5c5;
+    --bs-btn-active-color: var(--account-accent);
+    --bs-btn-active-bg: #ddf0e3;
+    --bs-btn-active-border-color: #b9d5c5;
     font-size: 0.95rem;
     font-weight: 600;
 }
 
-.account-card .account-primary {
-    color: #fff;
-    background-color: #3f3772;
-    border-color: #3f3772;
+.account-compact {
+    padding: 1.5rem;
 }
 
-.account-card .account-primary:hover,
-.account-card .account-primary:focus-visible {
-    color: #fff;
-    background-color: #2f285e;
-    border-color: #2f285e;
+.account-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3.5rem;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: .85rem;
+}
+
+.account-heading h1 { margin: 0; overflow-wrap: anywhere; }
+
+.account-heading .account-watermark {
+    display: grid;
+    place-items: center;
+    min-height: 3.5rem;
+    pointer-events: none;
+    color: #6aaa8e;
+    opacity: .18;
+    font-size: 2.85rem;
+    line-height: 1;
+}
+
+.account-intro { margin: 0 0 1rem; color: var(--account-muted); font-size: .92rem; }
+.account-links { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .85rem; font-size: .9rem; }
+
+.account-card .account-primary {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--account-action);
+    --bs-btn-border-color: var(--account-action);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--account-action-hover);
+    --bs-btn-hover-border-color: var(--account-action-hover);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--account-action-hover);
+    --bs-btn-active-border-color: var(--account-action-hover);
+}
+
+.account-card :is(.btn, .btn-close):focus-visible {
+    box-shadow: 0 0 0 0.2rem var(--account-focus);
+    outline: 2px solid var(--account-accent);
+    outline-offset: 2px;
+}
+
+.account-card a:not(.btn) {
+    color: var(--account-accent);
+    text-underline-offset: .15em;
+}
+
+.account-card a:not(.btn):hover {
+    color: var(--account-action-hover);
+}
+
+.account-card a:focus-visible {
+    outline: 2px solid var(--account-accent);
+    outline-offset: 2px;
 }
 
 .account-card .account-status-message,
@@ -95,11 +157,17 @@ hr.config2 {
     width: 100%;
     height: auto !important;
     margin: 0 0 1rem;
-    color: #2d298e;
-    background-color: #eef4ff;
-    border: 1px solid #d5def6;
+    color: #285745;
+    background-color: #eaf6ef;
+    border: 1px solid var(--account-line);
     text-align: center;
     overflow-wrap: anywhere;
+}
+
+.account-card .account-status-message.alert-warning {
+    color: #664816;
+    background-color: #fff6e3;
+    border-color: #e9d09c;
 }
 
 .account-card .account-validation-message.alert-danger {
@@ -130,34 +198,38 @@ hr.config2 {
 .account-card .form-label {
     display: block;
     margin-bottom: 0.35rem;
-    color: #3f3772;
+    color: var(--account-text);
     font-weight: 600;
     text-align: left;
 }
 
 .account-card input.form-control:not(.btn) {
-    color: #29263e;
+    color: var(--account-text);
     background-color: #fff;
-    border-color: #827da0;
+    border-color: #9bb9a7;
     transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .account-card input.form-control:not(.btn)::placeholder {
-    color: #6b687d;
+    color: #597167;
     opacity: 1;
 }
 
 .account-card input.form-control:not(.btn):hover {
-    border-color: #3f3772;
+    border-color: var(--account-accent);
 }
 
 .account-card input.form-control:not(.btn):focus {
-    border-color: #3f3772;
-    box-shadow: 0 0 0 0.2rem rgba(63, 55, 114, 0.2);
+    border-color: var(--account-accent);
+    box-shadow: 0 0 0 0.2rem var(--account-focus);
 }
 
 .account-card input.form-control:not(.btn)[readonly] {
-    background-color: #f3f2f7;
+    background-color: #edf4ef;
+}
+
+.account-card input.form-control.input-validation-error:not(.btn) {
+    border-color: #a33a3b;
 }
 
 .account-card .field-validation-error {
@@ -188,12 +260,6 @@ hr.config2 {
     .account-card {
         padding: 16px;
     }
-}
-
-.btn-light {
-    --bs-btn-border-color: #514a7f;
-    --bs-btn-hover-bg: #514a7f;
-    --bs-btn-hover-color: #f8f8f8;
 }
 
 .field-validation-error {

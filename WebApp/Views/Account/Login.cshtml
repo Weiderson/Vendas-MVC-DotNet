@@ -1,4 +1,4 @@
-﻿@using WebApp.ViewModels;
+@using WebApp.ViewModels;
 @model LoginViewModel;
 @{
     ViewData["Title"] = "Entrar";
@@ -10,22 +10,21 @@
 }
 
 <div class="margi-init">
-    <div class="card account-card box2 warning mx-auto text-center">
-
-        <div class="panel-heading">
-            <div class="account-icon" aria-hidden="true">
-                <i class="fa-solid fa-right-to-bracket"></i>
-            </div>
-        </div>
-
-        <hr class="config1" />
+    <div class="card account-card account-compact box2 warning mx-auto">
 
         <div class="panel-body">
+            <div class="account-heading">
+                <div>
+                    <h1 id="account-title" class="h4">Entrar</h1>
+                </div>
+                <span class="account-watermark" aria-hidden="true"><i class="fa-solid fa-right-to-bracket"></i></span>
+            </div>
             @if (TempData["StatusMessage"] is string statusMessage)
             {
                 <div class="alert alert-info account-status-message" role="status">@statusMessage</div>
             }
             <form asp-action="Login" asp-controller="Account" method="post">
+                <input asp-for="ReturnUrl" type="hidden" />
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert">
                     <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
                 </div>
@@ -42,14 +41,10 @@
                 </div>
 
                 <div class="form-group item itemLogin">
-                    <input type="submit" value="Acessar" class="form-control btn btn-light account-primary input-sm">
+                    <input type="submit" value="Entrar" class="form-control btn btn-light account-primary input-sm">
                 </div>
 
-                <div class="form-group itemLogin text-center">
-                    <a asp-controller="Account" asp-action="VerifyEmail">Esqueceu a senha?</a>
-                    <br />
-                    <a asp-controller="Account" asp-action="ResendConfirmation">Reenviar confirmação de e-mail</a>
-                </div>
+
             </form>
         </div>
 
@@ -62,15 +57,10 @@
                 </div>
             </div>
         }
-
-        <hr class="config2" />
-
-        <blockquote class="itemLogin iconeLoginConfig">
-            <p>
-                Para acessar o sistema, entre com seus dados cadastrados. Caso ainda não possua cadastro,
-                <a asp-controller="Account" asp-action="Register" class="anewcolor">clique aqui</a>
-                para se cadastrar.
-            </p>
-        </blockquote>
+        <div class="account-links">
+            <a asp-controller="Account" asp-action="Register">Criar conta</a>
+            <a asp-controller="Account" asp-action="VerifyEmail">Esqueci a senha</a>
+            <a asp-controller="Account" asp-action="ResendConfirmation">Reenviar confirmação</a>
+        </div>
     </div>
 </div>

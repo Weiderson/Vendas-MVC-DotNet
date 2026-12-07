@@ -32,8 +32,11 @@ namespace WebApp.Controllers
             this.userContext = userContext;
         }
 
-        public IActionResult Login()
-        { return View(); }
+        [HttpGet]
+        public IActionResult Login(string? returnUrl = null)
+        {
+            return View(new LoginViewModel { ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null });
+        }
 
         [HttpGet]
         public IActionResult AcessoNegado()
@@ -57,6 +60,8 @@ namespace WebApp.Controllers
                 if (result.Succeeded)
                 {
                     ViewData["usuario"] = model.Email.ToLower().ToString();
+                    if (model.ReturnUrl is { } returnUrl && Url.IsLocalUrl(returnUrl))
+                        return LocalRedirect(returnUrl);
                     return RedirectToAction("Index", "Home");
                 }
 

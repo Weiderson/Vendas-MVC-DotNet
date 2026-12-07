@@ -8,6 +8,7 @@ namespace WebApp.ViewModels
 
         [DisplayName("Vendedor")]
         public string VendedorNome { get; set; } = string.Empty;
+        public string GrupoVendedor { get; set; } = string.Empty;
         public long VendedorId { get; set; }
 
         [DisplayName("Descrição")]

@@ -1,7 +1,7 @@
 @model IReadOnlyList<WebApp.ViewModels.VendedorVM>
 
 @{
-    ViewData["Title"] = "API de Gestão de Vendedores";
+    ViewData["Title"] = "Vendedores";
 }
 
 @section Styles {
@@ -10,20 +10,13 @@
 }
 
 <div class="site-container">
-    <div class="alert alert-light alert-dismissible fade show connection-status" role="status">
-        <span class="connection-status-content">
-            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
-            <span><span class="textdot">API VENDEDORES</span> consulta os dados pela API.</span>
-        </span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
-    </div>
     <div id="vendedorNotice" class="alert d-none mt-4" role="status">
         <span class="alert-message"></span>
         <button type="button" class="btn-close d-none" data-hide-alert aria-label="Fechar aviso"></button>
     </div>
-    <div class="card mt-3">
+    <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
-            <h1 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Vendedores</h1>
+            <h1 class="h3 mb-0 page-section-title">Vendedores</h1>
             <button type="button" id="novoVendedorButton" class="btn btn-primary btn-add-record btn-sm">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Novo vendedor
             </button>
@@ -61,7 +54,10 @@
                                     aria-label="Detalhes do vendedor @vendedor.NomeCompleto" title="Detalhes">
                                 <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
                             </button>
-                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button det_4"
+                            <button type="button" class="btn btn-light btn-sm custom-button"
+                                    data-vendor-action="more" data-nome="@vendedor.NomeCompleto"
+                                    aria-label="Mais ações para @vendedor.NomeCompleto" aria-haspopup="dialog">Mais ações</button>
+                            <button hidden type="button" class="btn btn-light btn-sm custom-button venda-action-button det_4"
                                     data-vendor-action="edit" data-id="@vendedor.Id"
                                     data-nome="@vendedor.NomeCompleto" data-documento-tipo="@vendedor.DocumentoTipo"
                                     data-documento-numero="@vendedor.DocumentoNumero" data-telefone="@vendedor.Telefone"
@@ -69,12 +65,12 @@
                                     aria-label="Editar vendedor @vendedor.NomeCompleto" title="Editar">
                                 <i class="fa-solid fa-pencil" aria-hidden="true"></i>
                             </button>
-                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
+                            <button hidden type="button" class="btn btn-light btn-sm custom-button venda-action-button"
                                     data-vendor-action="photo" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
                                     data-situacao="@vendedor.Situacao" aria-label="Gerenciar foto de @vendedor.NomeCompleto" title="Foto">
                                 <i class="fa-solid fa-camera" aria-hidden="true"></i>
                             </button>
-                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button exc_5"
+                            <button hidden type="button" class="btn btn-light btn-sm custom-button venda-action-button exc_5"
                                     data-vendor-action="delete" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
                                     aria-label="Excluir vendedor @vendedor.NomeCompleto" title="Excluir">
                                 <i class="fa-solid fa-trash" aria-hidden="true"></i>
@@ -88,6 +84,28 @@
 </div>
 
 <div id="vendedorAntiForgeryToken" hidden>@Html.AntiForgeryToken()</div>
+
+<div class="modal fade listagem-modal" id="ModalAcoesVendedor" tabindex="-1" aria-labelledby="ModalAcoesVendedorTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalAcoesVendedorTitulo">Mais ações</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p id="acoesVendedorNome" class="fw-semibold mb-3"></p>
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-secondary" data-vendor-choice="photo">Foto</button>
+                    @if (User.IsInRole("Administrador"))
+                    {
+                        <button type="button" class="btn btn-outline-secondary" data-vendor-choice="edit">Editar</button>
+                        <button type="button" class="btn btn-outline-danger" data-vendor-choice="delete">Excluir</button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div class="modal fade listagem-modal" id="ModalDetalhesVendedor" tabindex="-1" aria-labelledby="ModalDetalhesVendedorTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg vendedor-details-dialog">
@@ -244,6 +262,31 @@
             });
 
             const form = document.getElementById('vendedorForm');
+            const actionsModalElement = document.getElementById('ModalAcoesVendedor');
+            const actionsModal = bootstrap.Modal.getOrCreateInstance(actionsModalElement);
+            let moreButton;
+            let nextAction;
+
+            table.on('click', 'button[data-vendor-action="more"]', function () {
+                moreButton = this;
+                $('#acoesVendedorNome').text(this.dataset.nome);
+                actionsModal.show();
+            });
+
+            $(actionsModalElement).on('click', '[data-vendor-choice]', function () {
+                const row = moreButton.closest('tr');
+                const source = row.classList.contains('child') ? row.previousElementSibling : row;
+                nextAction = source.querySelector(`[data-vendor-action="${this.dataset.vendorChoice}"]`);
+                actionsModal.hide();
+            }).on('hidden.bs.modal', function () {
+                if (nextAction) {
+                    nextAction.click();
+                } else {
+                    moreButton?.focus();
+                }
+                nextAction = null;
+            });
+
             const vendorModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalVendedor'));
             const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhesVendedor'));
             let detailsRequestVersion = 0;
@@ -346,6 +389,7 @@
                     const button = document.createElement('button');
                     const title = action === 'details' ? 'Detalhes' : action === 'photo' ? 'Foto' : action === 'edit' ? 'Editar' : 'Excluir';
                     button.type = 'button';
+                    button.hidden = action !== 'details';
                     button.className = 'btn btn-light btn-sm custom-button venda-action-button' +
                         (action === 'edit' ? ' det_4' : action === 'delete' ? ' exc_5' : '');
                     button.dataset.vendorAction = action;
@@ -370,6 +414,15 @@
                     button.appendChild(icon);
                     actions.appendChild(button);
                 });
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'btn btn-light btn-sm custom-button';
+                more.dataset.vendorAction = 'more';
+                more.dataset.nome = vendedor.nomeCompleto;
+                more.setAttribute('aria-label', `Mais ações para ${vendedor.nomeCompleto}`);
+                more.setAttribute('aria-haspopup', 'dialog');
+                more.textContent = 'Mais ações';
+                actions.appendChild(more);
                 row.appendChild(actions);
                 return row;
             }

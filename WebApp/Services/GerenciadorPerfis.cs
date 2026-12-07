@@ -40,6 +40,7 @@ public sealed class GerenciadorPerfis(
         var atual = await usuarios.GetRolesAsync(usuario);
         if (primeiroAdministrador && administradores.Count != 0)
             throw new PerfilException("Já existe um administrador. Use a tela de gerenciamento de usuários.");
+        // Precisamos manter uma conta com acesso à gestão de usuários.
         if (perfil == PerfisAcesso.Consulta && atual.Contains(PerfisAcesso.Administrador)
             && administradores.Count <= 1)
             throw new PerfilException("Não é possível remover o último administrador.");

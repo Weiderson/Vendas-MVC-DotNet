@@ -2,7 +2,7 @@
 @model IReadOnlyList<WebApp.Services.MetaApiItem>
 
 @{
-    ViewData["Title"] = "API de Gestão de Projeções";
+    ViewData["Title"] = "Metas anuais";
     var anoSelecionado = ViewData["AnoSelecionado"] as int?;
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
 }
@@ -13,20 +13,13 @@
 }
 
 <div class="site-container">
-    <div class="alert alert-light alert-dismissible fade show connection-status" role="status">
-        <span class="connection-status-content">
-            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
-            <span><span class="textdot">API PROJEÇÃO</span> consulta os dados pela API.</span>
-        </span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
-    </div>
     <div id="projecaoNotice" class="alert d-none mt-4" role="status">
         <span class="alert-message"></span>
         <button type="button" class="btn-close d-none" data-hide-alert aria-label="Fechar aviso"></button>
     </div>
-    <div class="card mt-3">
+    <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
-            <h1 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Projeções</h1>
+            <h1 class="h3 mb-0 page-section-title">Metas anuais</h1>
             <button type="button" id="novaProjecao" class="btn btn-primary btn-add-record btn-sm">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Nova meta
             </button>

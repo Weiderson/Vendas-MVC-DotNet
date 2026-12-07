@@ -9,15 +9,15 @@
 }
 
 <div class="margi-init">
-    <div class="card account-card box2 warning mx-auto text-center">
-        <div class="panel-heading">
-            <div class="account-icon" aria-hidden="true">
-                <i class="fa-solid fa-paper-plane"></i>
-            </div>
-        </div>
-        <hr class="config1" />
+    <div class="card account-card account-compact box2 warning mx-auto">
         <div class="panel-body">
-            <h1 class="h4 itemLogin">Reenviar confirmação de e-mail</h1>
+            <div class="account-heading">
+                <div>
+                    <h1 id="account-title" class="h4">Reenviar confirmação</h1>
+                    <p class="account-intro">Informe o e-mail do cadastro.</p>
+                </div>
+                <span class="account-watermark" aria-hidden="true"><i class="fa-solid fa-paper-plane"></i></span>
+            </div>
             @if (TempData["StatusMessage"] is string statusMessage)
             {
                 <div class="alert alert-info account-status-message" role="status">@statusMessage</div>
@@ -37,9 +37,5 @@
             </form>
             <a asp-controller="Account" asp-action="Login">Voltar para o login</a>
         </div>
-        <hr class="config2" />
-        <blockquote class="itemLogin iconeLoginConfig">
-            <p>Se sua conta ainda não foi confirmada, enviaremos um novo link para o e-mail informado.</p>
-        </blockquote>
     </div>
 </div>

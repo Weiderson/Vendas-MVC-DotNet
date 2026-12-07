@@ -102,8 +102,12 @@ internal sealed class AmbienteIntegracao : IAsyncDisposable
         };
     }
 
-    public async Task IniciarAsync(bool configurarAdministrador = true, bool apiComChaveDiferente = false)
+    public async Task IniciarAsync(
+        bool configurarAdministrador = true, bool apiComChaveDiferente = false, bool exigirBancoExistente = false)
     {
+        if (exigirBancoExistente)
+            ambiente["Database__RequireExistingBusinessFile"] = "true";
+
         var inicial = await ConfigurarAdministradorAsync("");
         Assert.Equal(1, inicial.Codigo);
         using (var db = Abrir(UsuariosDb))
@@ -158,6 +162,18 @@ internal sealed class AmbienteIntegracao : IAsyncDisposable
     }
 
     public async Task PararWebAppAsync() => await servidores[0].PararAsync();
+
+    public Task<ResultadoProcesso> TentarIniciarComBancoInvalidoAsync(string projeto, string caminho)
+    {
+        var variaveis = new Dictionary<string, string>(ambiente)
+        {
+            ["Database__RequireExistingBusinessFile"] = "true",
+            ["ConnectionStrings__LocalDatabase"] = $"Data Source={caminho}"
+        };
+        var dll = projeto == "WebApi" ? projetos.WebApiDll : projetos.WebAppDll;
+        return Processo.ExecutarAsync(Path.Combine(projetos.Raiz, projeto), variaveis, null,
+            TimeSpan.FromSeconds(30), dll);
+    }
 
     public async Task IniciarWebAppComProxyAsync(string proxy)
     {

@@ -12,6 +12,66 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
     private const string Perfil = "Perfil de consulta";
 
     [Fact]
+    public async Task DemonstracaoPublicaUsaSomenteDadosFicticios()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using var visitante = AmbienteIntegracao.CriarCliente();
+
+        var inicio = await ObterAsync(visitante, ambiente.WebAppUrl + "/");
+        Assert.Contains("href=\"/Demonstracao\"", inicio.Corpo);
+
+        var painel = await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao");
+        Assert.Equal(HttpStatusCode.OK, painel.Status);
+        Assert.Contains("Camila", painel.Corpo);
+        Assert.Contains("Resultado de 2026", painel.Corpo);
+        Assert.DoesNotContain("Ana Costa", painel.Corpo);
+
+        painel = await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao?ano=2025");
+        Assert.Contains("Resultado de 2025", painel.Corpo);
+        var detalhes = await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao/Detalhes?id=1&ano=2025");
+        Assert.Equal(HttpStatusCode.OK, detalhes.Status);
+        Assert.Contains("Camila", detalhes.Corpo);
+        Assert.Contains("12/03/2025", detalhes.Corpo);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao/Detalhes?id=999&ano=2025")).Status);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao?ano=2024")).Status);
+        Assert.Contains("/Account/Login", (await ObterAsync(visitante, ambiente.WebAppUrl + "/VendedorApp")).Url);
+    }
+
+    [Fact]
+    public async Task LoginVoltaAProjecaoEAceitaSomenteDestinoLocal()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        const string projecao = "/VendedorApp?ano=2025";
+
+        using var visitante = AmbienteIntegracao.CriarCliente();
+        using var detalhes = new HttpRequestMessage(HttpMethod.Get, ambiente.WebAppUrl + "/VendedorApp/Details?id=1&ano=2025");
+        detalhes.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        using var sessaoEncerrada = await visitante.SendAsync(detalhes);
+        Assert.Equal(HttpStatusCode.Unauthorized, sessaoEncerrada.StatusCode);
+
+        foreach (var (destino, esperado) in new[] { (projecao, projecao), ("//example.invalid", "/") })
+        {
+            using var cliente = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+            var login = ambiente.WebAppUrl + "/Account/Login";
+            var pagina = await ObterAsync(cliente, login + "?ReturnUrl=" + Uri.EscapeDataString(destino));
+            using var formulario = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Email"] = "consulta@example.invalid",
+                ["Password"] = AmbienteIntegracao.Senha,
+                ["ReturnUrl"] = destino,
+                ["__RequestVerificationToken"] = Antiforgery(pagina.Corpo)
+            });
+            using var resposta = await cliente.PostAsync(login, formulario);
+            Assert.Equal(HttpStatusCode.Found, resposta.StatusCode);
+            Assert.Equal(esperado, resposta.Headers.Location?.OriginalString);
+        }
+    }
+
+    [Fact]
     public async Task AvisosAcompanhamAdministradorEPerfil()
     {
         await using var ambiente = new AmbienteIntegracao(projetos);
@@ -392,6 +452,96 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
         Assert.True(ids[0] < ids[1]);
         Assert.Equal(HttpStatusCode.BadRequest, await ApiAsync(cliente, HttpMethod.Get,
             caminho + "?pagina=2147483647&tamanhoPagina=200", token));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InstalacaoRecusaBancoRelativoOuAusente(bool relativo)
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        var caminho = relativo ? "banco-relativo.db" : Path.Combine(ambiente.Diretorio, "banco-ausente.db");
+        var resultados = await Task.WhenAll(
+            ambiente.TentarIniciarComBancoInvalidoAsync("WebApp", caminho),
+            ambiente.TentarIniciarComBancoInvalidoAsync("WebApi", caminho));
+
+        foreach (var resultado in resultados)
+        {
+            Assert.NotEqual(0, resultado.Codigo);
+            Assert.Contains("caminho absoluto de um arquivo SQLite existente", resultado.Saida);
+        }
+        Assert.False(File.Exists(ambiente.UsuariosDb));
+        Assert.False(File.Exists(ambiente.NegocioDb));
+        if (!relativo)
+            Assert.False(File.Exists(caminho));
+    }
+
+    [Fact]
+    public async Task VendasClassicasMantemCentavosEAtualizamOsDoisAnosNoMesmoBanco()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        using (AmbienteIntegracao.Abrir(ambiente.NegocioDb)) { }
+        await ambiente.IniciarAsync(exigirBancoExistente: true);
+        using var administrador = AmbienteIntegracao.CriarCliente();
+        var url = ambiente.WebAppUrl;
+        await LoginAsync(administrador, url, "admin@example.invalid");
+        var tela = await ObterAsync(administrador, url + "/VendaApi");
+        Assert.Equal(HttpStatusCode.OK, tela.Status);
+        Assert.Contains("__Invariant: 'Valor'", tela.Corpo);
+        var token = Antiforgery(tela.Corpo);
+
+        async Task<decimal> TotalAsync(int ano)
+        {
+            var resposta = await EnviarFormularioAsync(administrador, url + "/VendedorApp/UpdateYear", new()
+            {
+                ["ano"] = ano.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["__RequestVerificationToken"] = token
+            });
+            Assert.Equal(HttpStatusCode.OK, resposta.Status);
+            using var painel = JsonDocument.Parse(resposta.Corpo);
+            return painel.RootElement.GetProperty("totalVendasAtivas").GetDecimal();
+        }
+
+        async Task<JsonDocument> SalvarAsync(HttpMethod metodo, string caminho, Dictionary<string, string> campos)
+        {
+            campos["__Invariant"] = "Valor";
+            campos["__RequestVerificationToken"] = token;
+            using var formulario = new FormUrlEncodedContent(campos);
+            using var requisicao = new HttpRequestMessage(metodo, url + caminho) { Content = formulario };
+            using var resposta = await administrador.SendAsync(requisicao);
+            var corpo = await resposta.Content.ReadAsStringAsync();
+            Assert.True(resposta.IsSuccessStatusCode, corpo);
+            return JsonDocument.Parse(corpo);
+        }
+
+        var anoAtual = WebApi.Infrastructure.HoraBrasil.Hoje.Year;
+        var anoAnterior = anoAtual - 1;
+        var totalAnterior = await TotalAsync(anoAnterior);
+        var totalAtual = await TotalAsync(anoAtual);
+        const string descricao = "Venda clássica de teste com centavos";
+
+        using var criacao = await SalvarAsync(HttpMethod.Post, "/VendaApi/CreateSale", new()
+        {
+            ["VendedorId"] = "1", ["Descricao"] = descricao, ["Valor"] = "137.42",
+            ["DtInclusao"] = $"{anoAnterior}-12-31T12:00:00"
+        });
+        var criada = criacao.RootElement.EnumerateArray().Single(venda => venda.GetProperty("descricao").GetString() == descricao);
+        var id = criada.GetProperty("id").GetInt64();
+        Assert.Equal(137.42m, criada.GetProperty("valor").GetDecimal());
+        Assert.Equal($"31/12/{anoAnterior}", criada.GetProperty("dtInclusaoStr").GetString());
+        Assert.Equal(totalAnterior + 137.42m, await TotalAsync(anoAnterior));
+        Assert.Equal(totalAtual, await TotalAsync(anoAtual));
+
+        using var edicao = await SalvarAsync(HttpMethod.Put, "/VendaApi/UpdateSale", new()
+        {
+            ["Id"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture), ["VendedorId"] = "1",
+            ["Descricao"] = descricao, ["Valor"] = "201.77", ["DtInclusao"] = $"{anoAtual}-01-01T12:00:00"
+        });
+        var editada = edicao.RootElement.EnumerateArray().Single(venda => venda.GetProperty("id").GetInt64() == id);
+        Assert.Equal(201.77m, editada.GetProperty("valor").GetDecimal());
+        Assert.Equal($"01/01/{anoAtual}", editada.GetProperty("dtInclusaoStr").GetString());
+        Assert.Equal(totalAnterior, await TotalAsync(anoAnterior));
+        Assert.Equal(totalAtual + 201.77m, await TotalAsync(anoAtual));
     }
 
     [Fact]

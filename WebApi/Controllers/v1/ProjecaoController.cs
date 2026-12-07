@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using WebApi.Domain.Model;
+using WebApi.Infrastructure;
 using WebApi.infrastructure;
 
 namespace WebApi.Controllers.v1
@@ -31,18 +32,9 @@ namespace WebApi.Controllers.v1
         {
             _logger.LogInformation("Buscando projeções.");
             var consulta = _db.Projecoes.AsNoTracking().Where(p => p.DtExclusao == null);
-            if (pagina.HasValue || tamanhoPagina.HasValue)
-            {
-                var paginaAtual = Math.Max(pagina ?? 1, 1);
-                var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
-                var deslocamento = ((long)paginaAtual - 1) * tamanhoAtual;
-                if (deslocamento > int.MaxValue)
-                    return BadRequest("Página solicitada excede o limite permitido.");
-                consulta = consulta
-                    .OrderBy(p => p.Id)
-                    .Skip((int)deslocamento)
-                    .Take(tamanhoAtual);
-            }
+            if (!Paginacao.TentarAplicar(consulta, pagina, tamanhoPagina, item => item.Id, out consulta))
+                return BadRequest(Paginacao.MensagemLimite);
+
             var projecoes = await consulta.ToListAsync();
 
             _logger.LogInformation("Retornando {QuantidadeProjecoes} projeções.", projecoes.Count);
@@ -167,10 +159,13 @@ namespace WebApi.Controllers.v1
             projecaoAtual.Valor = projecao.Valor;
             projecaoAtual.DtAlteracao = DateTime.UtcNow;
 
-            _db.Projecoes.Update(projecaoAtual);
             try
             {
                 await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Conflict("A projeção foi excluída durante a atualização.");
             }
             catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
             {
@@ -201,8 +196,14 @@ namespace WebApi.Controllers.v1
                 return NotFound("Projeção inexistente.");
 
             projecao.DtExclusao = DateTime.UtcNow;
-            _db.Projecoes.Update(projecao);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return NotFound("Projeção inexistente.");
+            }
 
             _logger.LogInformation("Projeção {ProjecaoId} inativada.", id);
             return Ok();
