@@ -845,6 +845,17 @@ table.dataTable#projecoesTabela {
     margin-bottom: .6rem;
 }
 
+.dashboard-detalhes-grid > section {
+    padding: .85rem;
+    border: 1px solid #d9e4e2;
+    border-radius: .65rem;
+    background: #f2f7f6;
+}
+
+#filtrosVendedores {
+    margin-top: .75rem;
+}
+
 @media (max-width: 900px) {
     .dashboard-metrics {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1135,6 +1146,53 @@ code {
     height: 1.5rem !important;
     padding: 0.35rem;
     transform: translateY(-50%);
+}
+
+.alert.alert-success {
+    color: #195237;
+    background-color: #e6f5eb;
+    border-color: #add5b9;
+}
+
+.alert.alert-edit {
+    color: #563d75;
+    background-color: #f0eaf8;
+    border-color: #cfbde2;
+}
+
+.alert.alert-delete {
+    color: #873b50;
+    background-color: #f8e8ec;
+    border-color: #dcacb8;
+}
+
+.alert:is(.alert-success, .alert-edit, .alert-delete)::before {
+    font: 900 1rem/1 "Font Awesome 6 Free";
+    background: none;
+    mask: none;
+    -webkit-mask: none;
+}
+
+.alert.alert-success::before { content: "\f058"; }
+.alert.alert-edit::before { content: "\f303"; }
+.alert.alert-delete::before { content: "\f1f8"; }
+
+.alert.alert-info {
+    color: #2c4a42;
+    background-color: #eef5f1;
+    border-color: #c4d7cf;
+}
+
+.alert.alert-warning {
+    color: #67480d;
+    background-color: #fff4de;
+    border-color: #e5c88e;
+}
+
+.alert.alert-danger {
+    color: #842c35;
+    background-color: #fceced;
+    border-color: #e4b5b9;
 }
 
 .alert.connection-status {

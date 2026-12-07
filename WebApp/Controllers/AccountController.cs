@@ -74,14 +74,12 @@ namespace WebApp.Controllers
 
                 if (result.IsLockedOut)
                 {
-                    ViewData["messagem"] =
-                        "Sua conta está temporariamente bloqueada após tentativas incorretas. Tente novamente em alguns minutos.";
-                    ModelState.AddModelError(string.Empty, "Sua conta está temporariamente bloqueada.");
+                    ModelState.AddModelError(string.Empty,
+                        "Sua conta está temporariamente bloqueada após tentativas incorretas. Tente novamente em alguns minutos.");
                     return View(model);
                 }
 
-                ViewData["messagem"] = "E-mail ou senha estão incorretos!";
-                ModelState.AddModelError(string.Empty, "E-mail ou senha estão incorretos!");
+                ModelState.AddModelError(string.Empty, "E-mail ou senha incorretos.");
                 return View(model);
             }
             return View(model);
@@ -125,7 +123,6 @@ namespace WebApp.Controllers
                     }
                     else
                     {
-                        ViewData["messagem"] = "Erro no processo de cadastro!";
                         foreach (var error in result.Errors)
                         {
                             ModelState.AddModelError(string.Empty, error.Description);

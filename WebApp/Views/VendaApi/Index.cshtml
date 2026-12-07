@@ -20,26 +20,34 @@
     <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
             <h1 class="h3 mb-0 page-section-title">Vendas</h1>
-            <button type="button"
-                    id="novaVendaButton"
-                    class="btn btn-primary btn-add-record btn-sm">
-                <i class="fa-solid fa-plus" aria-hidden="true"></i>
-                Nova venda
-            </button>
+            <div class="mvc-acoes-cabecalho">
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="VendedorApp" asp-action="Index">Projeção de vendas</a>
+                <button type="button" id="novaVendaButton" class="btn btn-primary btn-add-record btn-sm">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Nova venda
+                </button>
+            </div>
         </div>
-        <div class="d-flex flex-wrap gap-3 px-3 pt-3">
-            <div>
-                <label class="form-label" for="filtroAnoVenda">Ano</label>
-                <select class="form-select form-select-sm" id="filtroAnoVenda">
-                    <option value="">Todos os anos</option>
-                </select>
+        <div class="mvc-listagem-filtros">
+            <div class="mvc-campos-filtro">
+                <div>
+                    <label class="form-label" for="filtroAnoVenda">Ano</label>
+                    <select class="form-select form-select-sm" id="filtroAnoVenda">
+                        <option value="">Todos os anos</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="filtroVendedorVenda">Vendedor</label>
+                    <select class="form-select form-select-sm" id="filtroVendedorVenda">
+                        <option value="">Todos os vendedores</option>
+                    </select>
+                </div>
+                <div data-mvc-busca="Buscar venda"></div>
             </div>
-            <div>
-                <label class="form-label" for="filtroVendedorVenda">Vendedor</label>
-                <select class="form-select form-select-sm" id="filtroVendedorVenda">
-                    <option value="">Todos os vendedores</option>
-                </select>
-            </div>
+            <div data-mvc-exportacao></div>
+        </div>
+        <div class="mvc-resultados">
+            <div><strong>Vendas encontradas</strong><p data-mvc-contagem aria-live="polite"></p></div>
+            <div class="mvc-total"><small>Total dos resultados</small><strong data-mvc-total></strong></div>
         </div>
         <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-start sales-table">
             <caption class="visually-hidden">Vendas registradas na API, com valor, vendedor e data de inclusão</caption>
@@ -181,7 +189,7 @@
             const table = $('#minhaTabela').DataTable({
                 responsive: true,
                 paging: true,
-                info: true,
+                info: false,
                 searching: true,
                 pageLength: 7,
                 lengthMenu: [
@@ -190,18 +198,24 @@
                 ],
                 layout: {
                     topStart: {
-                        buttons: [
+                        buttons: [{
+                            extend: 'collection', text: 'Exportar seleção', className: 'btn btn-outline-secondary',
+                            autoClose: true, buttons: [
                             { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>' },
                             { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>' },
                             { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>' }
-                        ]
-                    }
+                            ]
+                        }]
+                    },
+                    topEnd: 'search',
+                    bottomStart: 'pageLength',
+                    bottomEnd: 'paging'
                 },
                 columnDefs: [
                     { targets: [0, 5], orderable: false },
                     { targets: 0, className: 'dt-left sale-compact sale-id' },
                     { targets: 1, className: 'dt-left sale-wrap' },
-                    { targets: 2, className: 'dt-left sale-compact sale-value' },
+                    { targets: 2, className: 'dt-right sale-compact sale-value' },
                     { targets: 3, className: 'dt-left sale-wrap sale-seller' },
                     { targets: 4, className: 'dt-left sale-compact' },
                     { targets: 5, className: 'dt-center sale-compact' },
@@ -214,6 +228,7 @@
                 }
             });
 
+            window.organizarListagemMvc(table, document.querySelector('.tela-listagem'), true);
             const filtroAno = document.getElementById('filtroAnoVenda');
             const filtroVendedor = document.getElementById('filtroVendedorVenda');
             table.search.fixed('ano-e-vendedor', function (_pesquisa, _dados, indice) {
@@ -258,19 +273,9 @@
             const antiForgeryToken = document.querySelector(
                 '#vendaAntiForgeryToken input[name="__RequestVerificationToken"]').value;
             let selectedSaleId = null;
-            let noticeTimeout;
 
             function showNotice(message, type) {
-                clearTimeout(noticeTimeout);
-                const notice = $('#vendaNotice').removeClass('d-none alert-success alert-warning').addClass('alert-' + type);
-                notice.attr('role', type === 'warning' ? 'alert' : 'status');
-                notice.find('.alert-message').text(message);
-                notice.find('[data-hide-alert]').toggleClass('d-none', type !== 'warning');
-                if (type === 'success') {
-                    noticeTimeout = setTimeout(function () {
-                        notice.addClass('d-none').find('.alert-message').text('');
-                    }, 5000);
-                }
+                window.mostrarAvisoMvc('vendaNotice', message, type);
             }
 
             function showModalError(selector, message) {
@@ -406,7 +411,7 @@
                     data: dadosVenda
                 }).done(function (vendas) {
                     if (refreshSaleRows(vendas)) {
-                        showNotice(isEdit ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.', 'success');
+                        showNotice(isEdit ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.', isEdit ? 'edit' : 'success');
                     }
                     saleModal.hide();
                 }).fail(function (xhr) {
@@ -443,7 +448,7 @@
                     }
                 }).done(function (vendas) {
                     if (refreshSaleRows(vendas)) {
-                        showNotice('Venda excluída com sucesso.', 'success');
+                        showNotice('Venda excluída com sucesso.', 'delete');
                     }
                     deleteModal.hide();
                 }).fail(function (xhr) {

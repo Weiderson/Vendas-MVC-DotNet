@@ -11,7 +11,7 @@
 <div class="site-container">
     @if (TempData["PerfilMensagem"] is string mensagem)
     {
-        <div class="alert alert-success alert-dismissible fade show" role="status">
+        <div class="alert @(TempData["PerfilSemAlteracao"] is true ? "alert-info" : "alert-edit") alert-dismissible fade show" role="status" data-aviso="temporario">
             <span>@mensagem</span>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
         </div>
@@ -27,6 +27,11 @@
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
             <h1 class="h3 mb-0 page-section-title">Usuários e perfis</h1>
         </div>
+        <div class="mvc-listagem-filtros">
+            <div class="mvc-campos-filtro"><div data-mvc-busca="Buscar usuário"></div></div>
+            <div data-mvc-exportacao></div>
+        </div>
+        <div class="mvc-resultados"><p data-mvc-contagem aria-live="polite"></p></div>
         <table id="usuariosTabela" class="row-border cell-border compact stripe responsive table text-start users-table">
             <caption class="visually-hidden">Usuários cadastrados e respectivos perfis de acesso</caption>
             <thead>
@@ -75,21 +80,27 @@
     <script src="~/script/datatable/datatables.min.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            $('#usuariosTabela').DataTable({
+            const table = $('#usuariosTabela').DataTable({
                 responsive: true,
                 paging: true,
-                info: true,
+                info: false,
                 searching: true,
                 pageLength: 7,
                 lengthMenu: [[7, 15, 30, -1], [7, 15, 30, 'Todos']],
                 layout: {
                     topStart: {
-                        buttons: [
-                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: ':not(:last-child)' } },
-                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: ':not(:last-child)' } },
-                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: ':not(:last-child)' } }
-                        ]
-                    }
+                        buttons: [{
+                            extend: 'collection', text: 'Exportar seleção', className: 'btn btn-outline-secondary',
+                            autoClose: true, buttons: [
+                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: 'Excel', exportOptions: { columns: ':not(:last-child)' } },
+                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: 'PDF', exportOptions: { columns: ':not(:last-child)' } },
+                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: 'Imprimir', exportOptions: { columns: ':not(:last-child)' } }
+                            ]
+                        }]
+                    },
+                    topEnd: 'search',
+                    bottomStart: 'pageLength',
+                    bottomEnd: 'paging'
                 },
                 columnDefs: [
                     { targets: [0, 1, 2], className: 'dt-left' },
@@ -100,6 +111,7 @@
                     url: '@Url.Content("~/script/datatable/pt-BR.json")'
                 }
             });
+            window.organizarListagemMvc(table, document.querySelector('.tela-listagem'));
         });
     </script>
 }

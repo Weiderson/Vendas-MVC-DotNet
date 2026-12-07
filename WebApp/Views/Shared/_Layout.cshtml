@@ -1,7 +1,6 @@
 ﻿@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider VersaoArquivo
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
-    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
     var fundo = VersaoArquivo.AddFileVersionToPath(Context.Request.PathBase, Url.Content("~/images/fundo.jpg"));
 }
 <!DOCTYPE html>
@@ -65,13 +64,6 @@
     </header>
     <div class="container page-content">
         <main id="main-content" role="main" class="pb-3">
-            @if (currentAction == "Index"
-                && (currentController is "VendedorApp" or "VendaApi" or "VendedorApi" or "ProjecaoApi")
-                && User.Identity?.IsAuthenticated == true && !User.IsInRole("Administrador")
-                && !ViewContext.View.Path.EndsWith("ErroAPI.cshtml", StringComparison.OrdinalIgnoreCase))
-            {
-                <partial name="_AvisoPerfilConsulta" />
-            }
             @RenderBody()
         </main>
     </div>
@@ -84,6 +76,7 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/script/alerts.js" asp-append-version="true"></script>
+    <script src="~/script/listagens.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

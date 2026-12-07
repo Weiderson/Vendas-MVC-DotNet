@@ -21,7 +21,7 @@
             </div>
             @if (TempData["StatusMessage"] is string statusMessage)
             {
-                <div class="alert alert-info account-status-message" role="status">@statusMessage</div>
+                <div class="alert alert-success account-status-message" role="status" data-aviso="temporario">@statusMessage</div>
             }
             <form asp-action="Login" asp-controller="Account" method="post">
                 <input asp-for="ReturnUrl" type="hidden" />

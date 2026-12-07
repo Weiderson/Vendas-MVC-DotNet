@@ -20,10 +20,18 @@
     <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
             <h1 class="h3 mb-0 page-section-title">Metas anuais</h1>
-            <button type="button" id="novaProjecao" class="btn btn-primary btn-add-record btn-sm">
-                <i class="fa-solid fa-plus" aria-hidden="true"></i> Nova meta
-            </button>
+            <div class="mvc-acoes-cabecalho">
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="VendedorApp" asp-action="Index">Projeção de vendas</a>
+                <button type="button" id="novaProjecao" class="btn btn-primary btn-add-record btn-sm">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Nova meta
+                </button>
+            </div>
         </div>
+        <div class="mvc-listagem-filtros">
+            <div class="mvc-campos-filtro"><div data-mvc-busca="Buscar ano"></div></div>
+            <div data-mvc-exportacao></div>
+        </div>
+        <div class="mvc-resultados"><p data-mvc-contagem aria-live="polite"></p></div>
         <table id="projecoesTabela" class="row-border cell-border compact stripe responsive table text-start">
             <caption class="visually-hidden">Metas anuais cadastradas na API</caption>
             <thead>
@@ -94,7 +102,6 @@
             const token = document.querySelector('#projecaoToken input[name="__RequestVerificationToken"]').value;
             const selectedYear = @(User.IsInRole("Administrador") ? anoSelecionado?.ToString(CultureInfo.InvariantCulture) ?? "null" : "null");
             let editing = false;
-            let noticeTimeout;
 
             function openForm(ano, valor, isEditing) {
                 editing = isEditing;
@@ -112,17 +119,25 @@
                 responsive: true,
                 pageLength: 7,
                 lengthMenu: [[7, 15, 30, -1], [7, 15, 30, 'Todos']],
+                info: false,
                 layout: {
                     topStart: {
-                        buttons: [
-                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: ':not(:last-child)' } },
-                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: ':not(:last-child)' } },
-                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: ':not(:last-child)' } }
-                        ]
-                    }
+                        buttons: [{
+                            extend: 'collection', text: 'Exportar seleção', className: 'btn btn-outline-secondary',
+                            autoClose: true, buttons: [
+                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: 'Excel', exportOptions: { columns: ':not(:last-child)' } },
+                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: 'PDF', exportOptions: { columns: ':not(:last-child)' } },
+                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: 'Imprimir', exportOptions: { columns: ':not(:last-child)' } }
+                            ]
+                        }]
+                    },
+                    topEnd: 'search',
+                    bottomStart: 'pageLength',
+                    bottomEnd: 'paging'
                 },
                 columnDefs: [
-                    { targets: [0, 1], className: 'dt-left' },
+                    { targets: 0, className: 'dt-left' },
+                    { targets: 1, className: 'dt-right' },
                     { targets: 2, orderable: false, className: 'dt-center projection-actions', width: '5rem' }
                 ],
                 order: [[0, 'desc']],
@@ -139,14 +154,10 @@
                 }
             });
 
+            window.organizarListagemMvc(table, document.querySelector('.tela-listagem'));
+
             function showNotice(message, type) {
-                clearTimeout(noticeTimeout);
-                const notice = $('#projecaoNotice').removeClass('d-none alert-success alert-warning').addClass('alert-' + type);
-                notice.find('.alert-message').text(message);
-                notice.find('[data-hide-alert]').toggleClass('d-none', type !== 'warning');
-                if (type === 'success') {
-                    noticeTimeout = setTimeout(function () { notice.addClass('d-none'); }, 5000);
-                }
+                window.mostrarAvisoMvc('projecaoNotice', message, type);
             }
 
             function createRow(meta) {
@@ -216,7 +227,7 @@
                         }
                         table.clear().rows.add(metas.map(createRow)).draw(false);
                         table.columns.adjust().responsive.recalc();
-                        showNotice(result.message, 'success');
+                        showNotice(result.message, editing ? 'edit' : 'success');
                     }).fail(function () {
                         showNotice('Meta salva, mas não foi possível atualizar a lista. Recarregue a página.', 'warning');
                     });
