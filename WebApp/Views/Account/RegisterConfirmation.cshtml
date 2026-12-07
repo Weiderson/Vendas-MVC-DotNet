@@ -20,7 +20,8 @@
             </div>
             @if (TempData["StatusMessage"] is string statusMessage)
             {
-                <div class="alert @(statusIsError ? "alert-warning" : "alert-info") account-status-message" role="status">
+                <div class="alert @(statusIsError ? "alert-warning" : "alert-success") account-status-message"
+                     role="status" data-aviso="@(statusIsError ? "persistente" : "temporario")">
                     @statusMessage
                 </div>
             }

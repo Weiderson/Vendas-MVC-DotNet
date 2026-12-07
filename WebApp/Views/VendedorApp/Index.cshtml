@@ -383,14 +383,11 @@
                 ],
                 layout: {
                     topStart: {
-                        buttons: [{
-                            extend: 'collection', text: 'Exportar seleção', className: 'btn btn-outline-secondary',
-                            autoClose: true, buttons: [
-                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: 'Excel', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
-                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: 'PDF', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
-                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: 'Imprimir', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } }
-                            ]
-                        }]
+                        buttons: [
+                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
+                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
+                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } }
+                        ]
                     },
                     topEnd: 'search',
                     bottomStart: 'pageLength',

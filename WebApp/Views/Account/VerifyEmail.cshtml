@@ -21,7 +21,7 @@
             </div>
 			@if (TempData["StatusMessage"] is string statusMessage)
 			{
-				<div class="alert alert-info account-status-message" role="status">@statusMessage</div>
+				<div class="alert alert-info account-status-message" role="status" data-aviso="persistente">@statusMessage</div>
 			}
 			<form asp-action="VerifyEmail" asp-controller="Account" method="post">
 				<div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert">

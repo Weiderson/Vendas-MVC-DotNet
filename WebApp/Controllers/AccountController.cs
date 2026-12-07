@@ -116,8 +116,8 @@ namespace WebApp.Controllers
                         await transaction.CommitAsync();
                         var emailSent = await TrySendConfirmationEmailAsync(users);
                         TempData["StatusMessage"] = emailSent
-                            ? "Cadastro criado. Use o link de confirmação para liberar o acesso. Em Development sem SMTP, consulte os logs do WebApp."
-                            : "A conta foi criada, mas não foi possível enviar o e-mail. Configure o envio ou solicite um novo link.";
+                            ? "Cadastro criado."
+                            : "A conta foi criada, mas não foi possível enviar o e-mail de confirmação. Solicite um novo link.";
                         TempData["StatusIsError"] = !emailSent;
                         return RedirectToAction(nameof(RegisterConfirmation));
                     }
