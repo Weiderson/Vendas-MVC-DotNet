@@ -47,6 +47,29 @@ table.dataTable#projecoesTabela td:last-child {
     max-width: 12rem;
 }
 
+.sales-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 9rem) minmax(0, 17rem);
+    gap: .75rem 1rem;
+}
+
+.sales-filter {
+    display: grid;
+    gap: .3rem;
+    min-width: 0;
+}
+
+.sales-filter .form-label { margin: 0; }
+.sales-filter .form-select { min-width: 0; min-height: 2.25rem; }
+
+@media (max-width: 440px) {
+    .sales-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: .65rem; }
+}
+
+@media (max-width: 375px) {
+    .sales-filters { grid-template-columns: minmax(0, 1fr); }
+}
+
 table.dataTable.vendor-api-table td.vendor-wrap,
 table.dataTable.vendor-api-table ul.dtr-details li.vendor-wrap {
     overflow-wrap: anywhere;
