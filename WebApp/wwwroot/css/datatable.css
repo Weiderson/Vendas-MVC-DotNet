@@ -49,8 +49,43 @@ table.dataTable#projecoesTabela td:last-child {
 
 .sales-filters {
     display: grid;
-    grid-template-columns: minmax(0, 9rem) minmax(0, 17rem);
-    gap: .75rem 1rem;
+    grid-template-columns: minmax(0, 8rem) minmax(0, 11rem);
+    gap: .65rem;
+    min-width: 0;
+}
+
+#minhaTabela_wrapper .sales-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 19.65rem) minmax(0, 12rem) max-content;
+    align-items: end;
+    justify-content: flex-end;
+    gap: .65rem;
+    padding-inline: 1rem;
+}
+
+#minhaTabela_wrapper .sales-toolbar > * { margin: 0; }
+
+#minhaTabela_wrapper .sales-toolbar .dt-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    gap: .3rem;
+    min-width: 0;
+}
+
+#minhaTabela_wrapper .sales-toolbar .dt-buttons {
+    display: flex;
+    align-self: end;
+}
+
+#minhaTabela_wrapper .sales-toolbar .dt-buttons > button {
+    min-height: 2.25rem;
+}
+
+#minhaTabela_wrapper .sales-toolbar .dt-search input {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.25rem;
 }
 
 .sales-filter {
@@ -62,12 +97,9 @@ table.dataTable#projecoesTabela td:last-child {
 .sales-filter .form-label { margin: 0; }
 .sales-filter .form-select { min-width: 0; min-height: 2.25rem; }
 
-@media (max-width: 440px) {
-    .sales-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: .65rem; }
-}
-
-@media (max-width: 375px) {
-    .sales-filters { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 767px) {
+    #minhaTabela_wrapper .sales-toolbar { grid-template-columns: minmax(0, 1fr) max-content; }
+    .sales-filters { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
 }
 
 table.dataTable.vendor-api-table td.vendor-wrap,
