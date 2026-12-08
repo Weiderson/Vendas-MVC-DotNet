@@ -4,6 +4,7 @@ using WebApp.Data;
 using WebApp.Model;
 using WebApp.Services;
 using WebApp.Models;
+using WebApp.ViewModels;
 
 namespace Vendas.IntegrationTests.Unitarios;
 
@@ -62,6 +63,40 @@ public sealed class PainelVendedoresTests : IDisposable
     }
 
     [Fact]
+    public async Task DeveRatearMetaPorGrupoSemPerderCentavosNemSomarVendasDeInativos()
+    {
+        const int ano = 2026;
+        var ana = Vendedor("Ativo", "Ana");
+        var beto = Vendedor("Ativo", "Beto");
+        var clara = Vendedor("Ativo", "Clara");
+        clara.Relacionamento = "Externo";
+        var daniel = Vendedor("Inativo", "Daniel");
+        daniel.Relacionamento = "Externo";
+        db.Vendedores.AddRange(ana, beto, clara, daniel);
+        db.Projecoes.Add(new WebApp.Domain.Model.Projecao { Ano = "2026", Valor = 100 });
+        await db.SaveChangesAsync();
+        db.Vendas.AddRange(Venda(ana.Id, 10.15m, ano), Venda(beto.Id, 20.25m, ano),
+            Venda(clara.Id, 9.99m, ano), Venda(daniel.Id, 50, ano));
+        await db.SaveChangesAsync();
+        var service = new PainelVendedoresService(db);
+
+        var resultado = await service.ObterAsync(true, ano);
+        Assert.Equal(new MetaGrupoPainel("Internos", 66.67m, 30.40m), resultado.MetasPorGrupo[0]);
+        Assert.Equal(new MetaGrupoPainel("Externos", 33.33m, 9.99m), resultado.MetasPorGrupo[1]);
+        Assert.Equal((decimal)resultado.Projecao, resultado.MetasPorGrupo.Sum(grupo => grupo.Meta));
+        Assert.Equal(resultado.TotalVendasAtivas, resultado.MetasPorGrupo.Sum(grupo => grupo.Realizado));
+
+        clara.Situacao = "Inativo";
+        await db.SaveChangesAsync();
+        var semExternos = await service.ObterAsync(true, ano);
+        Assert.Equal(new MetaGrupoPainel("Internos", 100m, 30.40m), semExternos.MetasPorGrupo[0]);
+        Assert.Equal(new MetaGrupoPainel("Externos", 0m, 0m), semExternos.MetasPorGrupo[1]);
+
+        var semMeta = await service.ObterAsync(false, 2025);
+        Assert.All(semMeta.MetasPorGrupo, grupo => Assert.Equal(0m, grupo.Meta));
+    }
+
+    [Fact]
     public async Task DeveManterVendedorInativoComVendaNoHistorico()
     {
         var ano = DateTime.UtcNow.Year;
@@ -109,7 +144,7 @@ public sealed class PainelVendedoresTests : IDisposable
 
         var resultado = await new PainelVendedoresService(db).ObterAsync(false, ano);
         Assert.Equal(3_000_000_000L, resultado.Projecao);
-        Assert.Equal(primeira.DtInclusao, Assert.Single(resultado.Vendedores).DtExclusaoV);
+        Assert.Equal(primeira.DtInclusao, Assert.Single(resultado.Vendedores).DataPrimeiraVenda);
     }
 
     private static WebApp.Models.Vendedor Vendedor(string situacao, string nome) => new()

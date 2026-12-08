@@ -2,7 +2,7 @@
 @model IReadOnlyList<WebApp.Services.MetaApiItem>
 
 @{
-    ViewData["Title"] = "API de Gestão de Projeções";
+    ViewData["Title"] = "Metas anuais";
     var anoSelecionado = ViewData["AnoSelecionado"] as int?;
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
 }
@@ -13,20 +13,14 @@
 }
 
 <div class="site-container">
-    <div class="alert alert-light alert-dismissible fade show connection-status" role="status">
-        <span class="connection-status-content">
-            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
-            <span><span class="textdot">API PROJEÇÃO</span> consulta os dados pela API.</span>
-        </span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
-    </div>
+    <partial name="_AvisoPerfilConsulta" />
     <div id="projecaoNotice" class="alert d-none mt-4" role="status">
         <span class="alert-message"></span>
         <button type="button" class="btn-close d-none" data-hide-alert aria-label="Fechar aviso"></button>
     </div>
-    <div class="card mt-3">
+    <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
-            <h1 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Projeções</h1>
+            <h1 class="h3 mb-0 page-section-title">Metas anuais</h1>
             <button type="button" id="novaProjecao" class="btn btn-primary btn-add-record btn-sm">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Nova meta
             </button>
@@ -101,7 +95,6 @@
             const token = document.querySelector('#projecaoToken input[name="__RequestVerificationToken"]').value;
             const selectedYear = @(User.IsInRole("Administrador") ? anoSelecionado?.ToString(CultureInfo.InvariantCulture) ?? "null" : "null");
             let editing = false;
-            let noticeTimeout;
 
             function openForm(ano, valor, isEditing) {
                 editing = isEditing;
@@ -147,13 +140,7 @@
             });
 
             function showNotice(message, type) {
-                clearTimeout(noticeTimeout);
-                const notice = $('#projecaoNotice').removeClass('d-none alert-success alert-warning').addClass('alert-' + type);
-                notice.find('.alert-message').text(message);
-                notice.find('[data-hide-alert]').toggleClass('d-none', type !== 'warning');
-                if (type === 'success') {
-                    noticeTimeout = setTimeout(function () { notice.addClass('d-none'); }, 5000);
-                }
+                window.mostrarAvisoMvc('projecaoNotice', message, type);
             }
 
             function createRow(meta) {
@@ -223,7 +210,7 @@
                         }
                         table.clear().rows.add(metas.map(createRow)).draw(false);
                         table.columns.adjust().responsive.recalc();
-                        showNotice(result.message, 'success');
+                        showNotice(result.message, editing ? 'edit' : 'success');
                     }).fail(function () {
                         showNotice('Meta salva, mas não foi possível atualizar a lista. Recarregue a página.', 'warning');
                     });

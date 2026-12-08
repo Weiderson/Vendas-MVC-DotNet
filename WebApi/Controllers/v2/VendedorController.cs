@@ -85,6 +85,10 @@ namespace WebApi.Controllers.v2
             {
                 await _db.SaveChangesAsync();
             }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Conflict("O vendedor mudou durante a exclusão. Atualize a tela e tente novamente.");
+            }
             catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 or 1811 })
             {
                 _logger.LogWarning(ex, "Vendedor {VendedorId} recebeu registros durante a exclusão.", id);

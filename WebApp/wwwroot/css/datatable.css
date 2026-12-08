@@ -1,4 +1,4 @@
-﻿.dt-center {
+.dt-center {
     text-align: center;
     vertical-align: middle;
 }
@@ -34,6 +34,10 @@ table.dataTable.users-table td.user-profile {
     min-width: 9rem;
 }
 
+table.dataTable.users-table.table-borderless > :is(thead, tbody) > tr > * {
+    border: 0;
+}
+
 table.dataTable.users-table th:last-child,
 table.dataTable.users-table td:last-child,
 table.dataTable#projecoesTabela th:last-child,
@@ -47,6 +51,67 @@ table.dataTable#projecoesTabela td:last-child {
     max-width: 12rem;
 }
 
+.sales-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 8rem) minmax(0, 10.5rem) minmax(0, 10rem);
+    gap: .65rem;
+    min-width: 0;
+}
+
+#minhaTabela_wrapper .sales-toolbar {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 29.8rem);
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    width: 100%;
+}
+
+#minhaTabela_wrapper .sales-toolbar > * { margin: 0; }
+
+#minhaTabela_wrapper .sales-toolbar .dt-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    gap: .3rem;
+    min-width: 0;
+    margin: 0;
+}
+
+#minhaTabela_wrapper .sales-toolbar .dt-buttons {
+    justify-self: start;
+}
+
+#minhaTabela_wrapper .sales-toolbar .dt-search input {
+    width: 100%;
+    min-width: 0;
+    height: 2.25rem;
+    margin: 0;
+}
+
+.sales-filter {
+    display: grid;
+    gap: .3rem;
+    min-width: 0;
+}
+
+.sales-filter .form-label { margin: 0; }
+.sales-filter .form-select { min-width: 0; min-height: 2.25rem; }
+
+@media (max-width: 767px) {
+    #minhaTabela_wrapper .sales-toolbar { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+    .sales-filters {
+        justify-self: end;
+        width: min(100%, 29.8rem);
+        grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+    }
+    #minhaTabela_wrapper .sales-toolbar .dt-search {
+        grid-column: 1 / -1;
+        justify-self: end;
+        width: min(100%, 15rem);
+    }
+}
+
 table.dataTable.vendor-api-table td.vendor-wrap,
 table.dataTable.vendor-api-table ul.dtr-details li.vendor-wrap {
     overflow-wrap: anywhere;
@@ -56,6 +121,21 @@ table.dataTable.vendor-api-table th.vendor-compact,
 table.dataTable.vendor-api-table td.vendor-compact {
     width: 1%;
     white-space: nowrap;
+}
+
+.vendor-actions {
+    display: inline-flex;
+    gap: .25rem;
+}
+
+.vendor-actions > .btn,
+.dt-container .dt-buttons > .dt-button,
+.dashboard-vendedores button[data-table-action] {
+    width: 2rem;
+    min-width: 2rem;
+    height: 2rem;
+    min-height: 2rem;
+    padding: 0;
 }
 
 div.dt-container div.dt-search {
@@ -71,7 +151,7 @@ div.dt-container div.dt-search {
     align-items: center;
     flex: 0 0 auto;
     margin: 0;
-    margin-right: 1rem;
+    margin-left: .65rem;
 }
 
 .inactive-seller-filter .form-check {
@@ -90,11 +170,11 @@ div.dt-container div.dt-search {
     width: 1.15rem;
     height: 1.15rem;
     margin: 0;
-    border: 2px solid #625c78;
+    border: 2px solid #4b625a;
 }
 
 .inactive-seller-filter .form-check-input:checked {
-    border-color: #3f3772;
+    border-color: #285745;
     background-color: #fff;
     background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%233f3772' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
 }
@@ -126,6 +206,45 @@ div.dt-container div.dt-search input {
     color: #fff;
 }
 
+.dt-container {
+    --cor-botao: #24634e;
+    --fundo-botao: #e4f0e8;
+}
+
+.dt-container .dt-buttons {
+    display: inline-flex;
+    gap: .3rem;
+}
+
+.dt-container .dt-buttons > .dt-button {
+    margin: 0;
+}
+
+.dashboard-vendedores button[data-table-action="delete"] {
+    --cor-botao: #923540;
+    --fundo-botao: #f8e8eb;
+}
+
+.dt-container .dt-buttons > .dt-button,
+.dashboard-vendedores button[data-table-action] {
+    background: var(--fundo-botao);
+    border: 0;
+    color: var(--cor-botao);
+}
+
+.dt-container .dt-buttons > .dt-button:hover:not(:disabled),
+.dashboard-vendedores button[data-table-action]:hover:not(:disabled) {
+    background: var(--cor-botao);
+    border: 0;
+    color: #fff;
+}
+
+.dt-container .dt-buttons > .dt-button:focus-visible,
+.dashboard-vendedores button[data-table-action]:focus-visible {
+    outline: 2px solid var(--cor-botao);
+    outline-offset: 2px;
+}
+
 @media (max-width: 767.98px) {
     div.dt-container div.dt-search {
         flex-wrap: wrap;
@@ -134,34 +253,34 @@ div.dt-container div.dt-search input {
 
     .inactive-seller-filter {
         flex-basis: 100%;
-        margin-right: 0;
+        margin-left: 0;
     }
 }
 
 div.dt-container .dt-paging .dt-paging-button {
-    color: #3f3772 !important;
-    border: 1px solid #ddd8ef;
+    color: #285745 !important;
+    border: 1px solid #c7ded0;
     border-radius: 0.375rem;
-    background: #f0eef8;
+    background: #eef7f0;
 }
 
 div.dt-container .dt-paging .dt-paging-button.current,
 div.dt-container .dt-paging .dt-paging-button.current:hover {
-    color: #3f3772 !important;
-    border-color: #c9c2e2;
-    background: #e7e3f3;
+    color: #285745 !important;
+    border-color: #b9d5c5;
+    background: #ddf0e3;
 }
 
 div.dt-container .dt-paging .dt-paging-button:hover:not(.disabled) {
     color: #fff !important;
-    border-color: #3f3772;
-    background: #3f3772;
+    border-color: #285745;
+    background: #285745;
 }
 
 div.dt-container .dt-paging .dt-paging-button:active:not(.disabled) {
     color: #fff !important;
-    border-color: #2f285e;
-    background: #2f285e;
+    border-color: #174935;
+    background: #174935;
     box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.2);
 }
 
@@ -173,7 +292,7 @@ div.dt-container .dt-paging .dt-paging-button:focus-visible {
 div.dt-container .dt-paging .dt-paging-button.disabled,
 div.dt-container .dt-paging .dt-paging-button.disabled:hover,
 div.dt-container .dt-paging .dt-paging-button.disabled:active {
-    color: #777383 !important;
+    color: #597167 !important;
     border-color: transparent;
     background: transparent;
     box-shadow: none;

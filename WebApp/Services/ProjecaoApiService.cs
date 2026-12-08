@@ -31,7 +31,7 @@ public sealed class ProjecaoApiService(WebApiClientFactory clientFactory)
                 continue;
             if (projecao.Id is not long id || id <= 0 ||
                 !int.TryParse(projecao.Ano, NumberStyles.None, CultureInfo.InvariantCulture, out var ano) ||
-                ano is < 1 or > 9998 || projecao.Valor is not long valor || valor is < int.MinValue or > int.MaxValue)
+                ano is < 1 or > 9998 || projecao.Valor is not long valor || valor < int.MinValue)
                 throw new InvalidDataException("A API retornou uma projeção inválida.");
             metas.Add(new MetaApiItem(ano, valor));
         }

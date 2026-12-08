@@ -39,6 +39,7 @@ namespace WebApp.Controllers
             ViewData["totalvenda"] = string.Format(new CultureInfo("pt-BR", false), "{0:c0}", painel.TotalVendasAtivas);
             ViewData["totalvendaNumerico"] = painel.TotalVendasAtivas;
             ViewData["projecao"] = painel.Projecao;
+            ViewData["metasPorGrupo"] = painel.MetasPorGrupo;
             ViewData["projecaoIndividual"] = painel.ProjecaoIndividual;
             ViewData["qtdvendedores"] = painel.QuantidadeVendedoresAtivos;
             ViewData["qtdvendedoresPlanejada"] = painel.QuantidadeVendedoresPlanejada;
@@ -127,36 +128,47 @@ namespace WebApp.Controllers
                 return BadRequest("Informe um ano entre 1000 e 9998.");
             var painel = await _painelVendedoresService.ObterAsync(
                 incluirInativos, ano, HttpContext.RequestAborted);
+            return Json(CriarDadosPainel(painel, incluirAnos: true));
+        }
+
+        private static object CriarDadosPainel(PainelVendedoresResult painel, bool incluirAnos)
+        {
             var cultura = CultureInfo.GetCultureInfo("pt-BR");
 
-            return Json(new
+            var dados = new Dictionary<string, object?>
             {
-                totalVendasAtivas = painel.TotalVendasAtivas,
-                totalVendasAtivasCurrency = painel.TotalVendasAtivas.ToString("C0", cultura),
-                projecao = painel.Projecao,
-                quantidadeVendedoresAtivos = painel.QuantidadeVendedoresAtivos,
-                projecaoIndividual = painel.ProjecaoIndividual,
-                projecaoIndividualCurrency = painel.ProjecaoIndividual.ToString("C", cultura),
-                projecaoIndividualOriginal = painel.ProjecaoIndividualOriginal,
-                quantidadeVendedoresPlanejada = painel.QuantidadeVendedoresPlanejada,
-                vendasInativosAno = painel.VendasInativosAno,
-                anoSelecionado = painel.AnoSelecionado,
-                anosComVendas = painel.AnosComVendas,
-                vendedores = painel.Vendedores.Select(v => new
-                {
-                    id = v.Id,
-                    nomeCompleto = v.NomeCompleto,
-                    email = v.Email,
-                    relacionamento = v.Relacionamento,
-                    valorTotal = v.ValorTotal,
-                    valorTotalCurrency = v.ValorTotalCurrency,
-                    perc = v.Perc,
-                    situacao = v.Situacao,
-                    metaIndividual = v.MetaIndividual,
-                    metaIndividualCurrency = v.MetaIndividualCurrency,
-                    inativo = v.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase)
-                })
+                ["totalVendasAtivas"] = painel.TotalVendasAtivas,
+                ["totalVendasAtivasCurrency"] = painel.TotalVendasAtivas.ToString("C0", cultura),
+                ["projecao"] = painel.Projecao,
+                ["metasPorGrupo"] = painel.MetasPorGrupo,
+                ["quantidadeVendedoresAtivos"] = painel.QuantidadeVendedoresAtivos,
+                ["projecaoIndividual"] = painel.ProjecaoIndividual,
+                ["projecaoIndividualCurrency"] = painel.ProjecaoIndividual.ToString("C", cultura),
+                ["projecaoIndividualOriginal"] = painel.ProjecaoIndividualOriginal,
+                ["quantidadeVendedoresPlanejada"] = painel.QuantidadeVendedoresPlanejada,
+                ["vendasInativosAno"] = painel.VendasInativosAno,
+                ["anoSelecionado"] = painel.AnoSelecionado,
+            };
+
+            if (incluirAnos)
+                dados["anosComVendas"] = painel.AnosComVendas;
+
+            dados["vendedores"] = painel.Vendedores.Select(vendedor => new
+            {
+                id = vendedor.Id,
+                nomeCompleto = vendedor.NomeCompleto,
+                email = vendedor.Email,
+                relacionamento = vendedor.Relacionamento,
+                valorTotal = vendedor.ValorTotal,
+                valorTotalCurrency = vendedor.ValorTotalCurrency,
+                perc = vendedor.Perc,
+                situacao = vendedor.Situacao,
+                metaIndividual = vendedor.MetaIndividual,
+                metaIndividualCurrency = vendedor.MetaIndividualCurrency,
+                inativo = vendedor.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase)
             });
+
+            return dados;
         }
 
         private async Task<IActionResult> AtualizarStatusAsync(
@@ -207,6 +219,9 @@ namespace WebApp.Controllers
                 if (response.StatusCode == HttpStatusCode.NotFound)
                     return NotFound();
 
+                if (response.StatusCode == HttpStatusCode.Conflict)
+                    return Conflict(new { message = "A situação do vendedor mudou. Atualize o painel e tente novamente." });
+
                 if (!response.IsSuccessStatusCode)
                 {
                     _logger.LogWarning(
@@ -221,34 +236,7 @@ namespace WebApp.Controllers
 
             var painel = await _painelVendedoresService.ObterAsync(
                 incluirInativos, ano, HttpContext.RequestAborted);
-            var cultura = CultureInfo.GetCultureInfo("pt-BR");
-            return Json(new
-            {
-                totalVendasAtivas = painel.TotalVendasAtivas,
-                totalVendasAtivasCurrency = painel.TotalVendasAtivas.ToString("C0", cultura),
-                projecao = painel.Projecao,
-                quantidadeVendedoresAtivos = painel.QuantidadeVendedoresAtivos,
-                projecaoIndividual = painel.ProjecaoIndividual,
-                projecaoIndividualCurrency = painel.ProjecaoIndividual.ToString("C", cultura),
-                projecaoIndividualOriginal = painel.ProjecaoIndividualOriginal,
-                quantidadeVendedoresPlanejada = painel.QuantidadeVendedoresPlanejada,
-                vendasInativosAno = painel.VendasInativosAno,
-                anoSelecionado = painel.AnoSelecionado,
-                vendedores = painel.Vendedores.Select(v => new
-                {
-                    id = v.Id,
-                    nomeCompleto = v.NomeCompleto,
-                    email = v.Email,
-                    relacionamento = v.Relacionamento,
-                    valorTotal = v.ValorTotal,
-                    valorTotalCurrency = v.ValorTotalCurrency,
-                    perc = v.Perc,
-                    situacao = v.Situacao,
-                    metaIndividual = v.MetaIndividual,
-                    metaIndividualCurrency = v.MetaIndividualCurrency,
-                    inativo = v.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase)
-                })
-            });
+            return Json(CriarDadosPainel(painel, incluirAnos: false));
         }
 
     }

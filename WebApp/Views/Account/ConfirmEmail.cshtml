@@ -9,16 +9,16 @@
 }
 
 <div class="margi-init">
-    <div class="card account-card box2 warning mx-auto text-center">
-        <div class="panel-heading">
-            <div class="account-icon" aria-hidden="true">
-                <i class="fa-solid fa-envelope"></i>
-            </div>
-        </div>
-        <hr class="config1" />
+    <div class="card account-card account-compact box2 warning mx-auto">
         <div class="panel-body">
-            <h1 class="h4 itemLogin">Confirmar e-mail</h1>
-            <p class="itemLogin">Confirme que você tem acesso ao endereço de e-mail usado no cadastro.</p>
+            <div class="account-heading">
+                <div>
+                    <h1 id="account-title" class="h4">Confirmar e-mail</h1>
+                    <p class="account-intro">Confirme seu endereço de e-mail para entrar.</p>
+                </div>
+                <span class="account-watermark" aria-hidden="true"><i class="fa-solid fa-envelope"></i></span>
+            </div>
+
             <form asp-action="ConfirmEmail" asp-controller="Account" method="post">
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert">
                     <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>

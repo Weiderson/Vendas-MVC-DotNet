@@ -87,6 +87,31 @@ public sealed class ProjecaoTests : IDisposable
     }
 
     [Fact]
+    public async Task EdicaoConcorrenteNaoReverteExclusaoDeProjecao()
+    {
+        var projecao = new Projecao { Ano = "2026", Valor = 100 };
+        db.Projecoes.Add(projecao);
+        await db.SaveChangesAsync();
+        var controller = new ProjecaoController(db, NullLogger<ProjecaoController>.Instance);
+        var options = new DbContextOptionsBuilder<SqliteContext>().UseSqlite(connection).Options;
+        await using var dbExclusao = new SqliteContext(options);
+        var controllerExclusao = new ProjecaoController(dbExclusao, NullLogger<ProjecaoController>.Instance);
+
+        Assert.IsType<OkResult>(await controllerExclusao.Delete(projecao.Id!.Value));
+        var resultado = await controller.Update(new Projecao
+        {
+            Id = projecao.Id,
+            Ano = "2026",
+            Valor = 200
+        });
+
+        Assert.IsType<ConflictObjectResult>(resultado);
+        var registrada = await db.Projecoes.AsNoTracking().SingleAsync();
+        Assert.NotNull(registrada.DtExclusao);
+        Assert.Equal(100, registrada.Valor);
+    }
+
+    [Fact]
     public async Task CadastroIgnoraDatasDeExclusaoEAlteracaoInformadas()
     {
         var controller = new ProjecaoController(db, NullLogger<ProjecaoController>.Instance);

@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
-using System.Globalization;
 using WebApi.Application.ViewModel;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
@@ -41,23 +40,15 @@ namespace WebApi.Controllers.v1
                                     Descricao = v.Descricao,
                                     Valor = v.Valor,
                                     VendedorNome = vendedor.NomeCompleto,
+                                    GrupoVendedor = vendedor.Relacionamento == "Contratado" ? "Interno" : vendedor.Relacionamento,
                                     VendedorId = v.VendedorId,
                                     DtInclusao = v.DtInclusao,
                                     DtAlteracao = v.DtAlteracao,
                                     DtExclusao = v.DtExclusao
                                 };
-            if (pagina.HasValue || tamanhoPagina.HasValue)
-            {
-                var paginaAtual = Math.Max(pagina ?? 1, 1);
-                var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
-                var deslocamento = ((long)paginaAtual - 1) * tamanhoAtual;
-                if (deslocamento > int.MaxValue)
-                    return BadRequest("Página solicitada excede o limite permitido.");
-                consulta = consulta
-                    .OrderBy(v => v.Id)
-                    .Skip((int)deslocamento)
-                    .Take(tamanhoAtual);
-            }
+            if (!Paginacao.TentarAplicar(consulta, pagina, tamanhoPagina, item => item.Id, out consulta))
+                return BadRequest(Paginacao.MensagemLimite);
+
             var vendas = await consulta.AsNoTracking().ToListAsync();
 
             _logger.LogInformation("Retornando {QuantidadeVendas} vendas.", vendas.Count);
@@ -90,7 +81,10 @@ namespace WebApi.Controllers.v1
 
             if (venda == null)
                 return BadRequest("Venda não pode ser nula.");
-            if (IsFutureSaleDate(venda.DtInclusao))
+            var hoje = HoraBrasil.Hoje;
+            var dataComercial = HoraBrasil.ParaDataComercial(
+                venda.DtInclusao == default ? hoje : venda.DtInclusao);
+            if (dataComercial > hoje)
                 return BadRequest("A data da venda não pode ser futura.");
 
             var vendedor = await _db.Vendedores
@@ -108,9 +102,7 @@ namespace WebApi.Controllers.v1
             venda.Id = null;
             venda.DtAlteracao = null;
             venda.DtExclusao = null;
-            if (venda.DtInclusao == default)
-                venda.DtInclusao = DateTime.UtcNow;
-            venda.DtInclusao = HoraBrasil.ParaDataComercial(venda.DtInclusao);
+            venda.DtInclusao = dataComercial;
 
             await _db.Vendas.AddAsync(venda);
             try
@@ -135,7 +127,7 @@ namespace WebApi.Controllers.v1
 
             if (venda == null)
                 return BadRequest("Venda não pode ser nula.");
-            if (IsFutureSaleDate(venda.DtInclusao))
+            if (venda.DtInclusao != default && HoraBrasil.ParaDataComercial(venda.DtInclusao) > HoraBrasil.Hoje)
                 return BadRequest("A data da venda não pode ser futura.");
 
             var vendaAtual = await _db.Vendas.FindAsync(venda.Id);
@@ -167,10 +159,13 @@ namespace WebApi.Controllers.v1
                 vendaAtual.DtInclusao = HoraBrasil.ParaDataComercial(venda.DtInclusao);
             vendaAtual.DtAlteracao = DateTime.UtcNow;
 
-            _db.Vendas.Update(vendaAtual);
             try
             {
                 await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Conflict("A venda foi excluída durante a atualização.");
             }
             catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 })
             {
@@ -199,17 +194,17 @@ namespace WebApi.Controllers.v1
 
             venda.DtExclusao = DateTime.UtcNow;
 
-            _db.Vendas.Update(venda);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return NotFound("Venda inexistente.");
+            }
 
             _logger.LogInformation("Venda {VendaId} inativada.", id);
             return Ok();
-        }
-
-        private static bool IsFutureSaleDate(DateTime date)
-        {
-            var data = HoraBrasil.ParaDataComercial(date);
-            return data.Date > HoraBrasil.Hoje;
         }
 
     }

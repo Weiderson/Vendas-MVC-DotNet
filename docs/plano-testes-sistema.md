@@ -27,6 +27,8 @@ dotnet restore .\WebApi\WebApi.csproj
 dotnet test .\tests\Vendas.IntegrationTests\Vendas.IntegrationTests.csproj
 ```
 
+Para incluir o cenário de navegador, instale o Chrome ou Edge e disponibilize o Node.js com suporte a `WebSocket` no terminal. Informe o caminho do executável em `VENDAS_NAVEGADOR` antes de executar o mesmo comando. O cenário usa a conta e o banco temporários da suíte para testar a exportação de centavos e as tabelas no celular.
+
 ## Casos prioritários
 
 | Área | Caso | Resultado esperado |

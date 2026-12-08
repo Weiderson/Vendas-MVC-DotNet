@@ -54,7 +54,7 @@ public sealed class VendaApiService : IVendaApiService
         var cultura = CultureInfo.GetCultureInfo("pt-BR");
         foreach (var venda in vendas)
         {
-            venda.ValorCurrency = venda.Valor.ToString("C0", cultura);
+            venda.ValorCurrency = venda.Valor.ToString("C2", cultura);
             venda.DtInclusao = HoraBrasil.Converter(venda.DtInclusao);
             venda.DtInclusaoStr = venda.DtInclusao.ToString("dd/MM/yyyy", cultura);
         }

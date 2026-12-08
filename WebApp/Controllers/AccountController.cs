@@ -32,8 +32,11 @@ namespace WebApp.Controllers
             this.userContext = userContext;
         }
 
-        public IActionResult Login()
-        { return View(); }
+        [HttpGet]
+        public IActionResult Login(string? returnUrl = null)
+        {
+            return View(new LoginViewModel { ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null });
+        }
 
         [HttpGet]
         public IActionResult AcessoNegado()
@@ -57,6 +60,8 @@ namespace WebApp.Controllers
                 if (result.Succeeded)
                 {
                     ViewData["usuario"] = model.Email.ToLower().ToString();
+                    if (model.ReturnUrl is { } returnUrl && Url.IsLocalUrl(returnUrl))
+                        return LocalRedirect(returnUrl);
                     return RedirectToAction("Index", "Home");
                 }
 
@@ -69,14 +74,12 @@ namespace WebApp.Controllers
 
                 if (result.IsLockedOut)
                 {
-                    ViewData["messagem"] =
-                        "Sua conta está temporariamente bloqueada após tentativas incorretas. Tente novamente em alguns minutos.";
-                    ModelState.AddModelError(string.Empty, "Sua conta está temporariamente bloqueada.");
+                    ModelState.AddModelError(string.Empty,
+                        "Sua conta está temporariamente bloqueada após tentativas incorretas. Tente novamente em alguns minutos.");
                     return View(model);
                 }
 
-                ViewData["messagem"] = "E-mail ou senha estão incorretos!";
-                ModelState.AddModelError(string.Empty, "E-mail ou senha estão incorretos!");
+                ModelState.AddModelError(string.Empty, "E-mail ou senha incorretos.");
                 return View(model);
             }
             return View(model);
@@ -113,14 +116,13 @@ namespace WebApp.Controllers
                         await transaction.CommitAsync();
                         var emailSent = await TrySendConfirmationEmailAsync(users);
                         TempData["StatusMessage"] = emailSent
-                            ? "Cadastro criado. Use o link de confirmação para liberar o acesso. Em Development sem SMTP, consulte os logs do WebApp."
-                            : "A conta foi criada, mas não foi possível enviar o e-mail. Configure o envio ou solicite um novo link.";
+                            ? "Cadastro criado."
+                            : "A conta foi criada, mas não foi possível enviar o e-mail de confirmação. Solicite um novo link.";
                         TempData["StatusIsError"] = !emailSent;
                         return RedirectToAction(nameof(RegisterConfirmation));
                     }
                     else
                     {
-                        ViewData["messagem"] = "Erro no processo de cadastro!";
                         foreach (var error in result.Errors)
                         {
                             ModelState.AddModelError(string.Empty, error.Description);

@@ -79,6 +79,42 @@ public sealed class VendedorTests : IDisposable
         Assert.Null(vendedor.DtExclusao);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EdicaoCadastralPreservaAlteracaoSimultaneaDeSituacao(bool ativar)
+    {
+        var vendedor = new Vendedor
+        {
+            NomeCompleto = "Pessoa", DocumentoTipo = "Outro", DocumentoNumero = "123",
+            Telefone = "123", Relacionamento = "Contratado", Email = "pessoa@example.invalid",
+            Situacao = ativar ? "Inativo" : "Ativo",
+            DtExclusao = ativar ? DateTime.UtcNow.AddDays(-1) : null
+        };
+        db.Vendedores.Add(vendedor);
+        await db.SaveChangesAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteContext>().UseSqlite(connection).Options;
+        await using var dbSituacao = new SqliteContext(options);
+        var situacao = new VendedorController(dbSituacao, NullLogger<VendedorController>.Instance);
+        Assert.IsType<NoContentResult>(await situacao.UpdateStatus(
+            vendedor.Id!.Value, new VendedorStatusRequest { Ativo = ativar }, CancellationToken.None));
+
+        var cadastro = new VendedorController(db, NullLogger<VendedorController>.Instance);
+        var resultado = await cadastro.Update(new Vendedor
+        {
+            Id = vendedor.Id, NomeCompleto = "Pessoa editada", DocumentoTipo = vendedor.DocumentoTipo,
+            DocumentoNumero = vendedor.DocumentoNumero, Telefone = vendedor.Telefone,
+            Relacionamento = vendedor.Relacionamento, Email = vendedor.Email
+        }, preservarSituacao: true);
+
+        Assert.IsType<ConflictObjectResult>(resultado);
+        var salvo = await db.Vendedores.AsNoTracking().SingleAsync();
+        Assert.Equal(ativar ? "Ativo" : "Inativo", salvo.Situacao);
+        Assert.Equal(!ativar, salvo.DtExclusao.HasValue);
+        Assert.Equal("Pessoa", salvo.NomeCompleto);
+    }
+
     [Fact]
     public async Task PatchReparaSituacaoInativaSemData()
     {

@@ -11,7 +11,7 @@
 <div class="site-container">
     @if (TempData["PerfilMensagem"] is string mensagem)
     {
-        <div class="alert alert-success alert-dismissible fade show" role="status">
+        <div class="alert @(TempData["PerfilSemAlteracao"] is true ? "alert-info" : "alert-edit") alert-dismissible fade show" role="status" data-aviso="temporario">
             <span>@mensagem</span>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
         </div>
@@ -23,11 +23,11 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
         </div>
     }
-    <div class="card mt-3">
+    <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
-            <h1 class="h5 fw-normal mb-0 page-section-title">Usuários e perfis</h1>
+            <h1 class="h3 mb-0 page-section-title">Usuários e perfis</h1>
         </div>
-        <table id="usuariosTabela" class="row-border cell-border compact stripe responsive table text-start users-table">
+        <table id="usuariosTabela" class="compact stripe responsive table table-borderless text-start users-table">
             <caption class="visually-hidden">Usuários cadastrados e respectivos perfis de acesso</caption>
             <thead>
                 <tr>

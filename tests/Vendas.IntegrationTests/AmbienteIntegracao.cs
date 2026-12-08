@@ -102,8 +102,12 @@ internal sealed class AmbienteIntegracao : IAsyncDisposable
         };
     }
 
-    public async Task IniciarAsync(bool configurarAdministrador = true, bool apiComChaveDiferente = false)
+    public async Task IniciarAsync(
+        bool configurarAdministrador = true, bool apiComChaveDiferente = false, bool exigirBancoExistente = false)
     {
+        if (exigirBancoExistente)
+            ambiente["Database__RequireExistingBusinessFile"] = "true";
+
         var inicial = await ConfigurarAdministradorAsync("");
         Assert.Equal(1, inicial.Codigo);
         using (var db = Abrir(UsuariosDb))
@@ -158,6 +162,18 @@ internal sealed class AmbienteIntegracao : IAsyncDisposable
     }
 
     public async Task PararWebAppAsync() => await servidores[0].PararAsync();
+
+    public Task<ResultadoProcesso> TentarIniciarComBancoInvalidoAsync(string projeto, string caminho)
+    {
+        var variaveis = new Dictionary<string, string>(ambiente)
+        {
+            ["Database__RequireExistingBusinessFile"] = "true",
+            ["ConnectionStrings__LocalDatabase"] = $"Data Source={caminho}"
+        };
+        var dll = projeto == "WebApi" ? projetos.WebApiDll : projetos.WebAppDll;
+        return Processo.ExecutarAsync(Path.Combine(projetos.Raiz, projeto), variaveis, null,
+            TimeSpan.FromSeconds(30), dll);
+    }
 
     public async Task IniciarWebAppComProxyAsync(string proxy)
     {
@@ -228,8 +244,19 @@ internal sealed class AmbienteIntegracao : IAsyncDisposable
     {
         foreach (var servidor in servidores.AsEnumerable().Reverse())
             await servidor.PararAsync();
-        if (Directory.Exists(Diretorio))
-            Directory.Delete(Diretorio, recursive: true);
+        for (var tentativa = 0; Directory.Exists(Diretorio); tentativa++)
+        {
+            try
+            {
+                Directory.Delete(Diretorio, recursive: true);
+                return;
+            }
+            catch (IOException) when (OperatingSystem.IsWindows() && tentativa < 4)
+            {
+                // O Windows pode demorar a liberar um arquivo do SQLite após encerrar o servidor.
+                await Task.Delay(250 * (tentativa + 1));
+            }
+        }
     }
 }
 
@@ -255,12 +282,15 @@ internal static class Processo
         return info;
     }
 
-    public static async Task<ResultadoProcesso> ExecutarAsync(
+    public static Task<ResultadoProcesso> ExecutarAsync(
         string diretorio, Dictionary<string, string>? ambiente, string? entrada, TimeSpan timeout, params string[] argumentos)
+        => ExecutarAsync(Criar(diretorio, ambiente, argumentos), entrada, timeout);
+
+    public static async Task<ResultadoProcesso> ExecutarAsync(
+        ProcessStartInfo info, string? entrada, TimeSpan timeout)
     {
-        var info = Criar(diretorio, ambiente, argumentos);
         info.RedirectStandardInput = entrada != null;
-        using var processo = Process.Start(info) ?? throw new InvalidOperationException("Falha ao iniciar dotnet.");
+        using var processo = Process.Start(info) ?? throw new InvalidOperationException($"Falha ao iniciar {info.FileName}.");
         var saida = processo.StandardOutput.ReadToEndAsync();
         var erro = processo.StandardError.ReadToEndAsync();
         try
@@ -274,7 +304,7 @@ internal static class Processo
             try { await processo.WaitForExitAsync(cancelamento.Token); }
             catch (OperationCanceledException)
             {
-                throw new TimeoutException($"O processo dotnet excedeu {timeout}.");
+                throw new TimeoutException($"O processo {info.FileName} excedeu {timeout}.");
             }
             return new(processo.ExitCode, await saida + await erro);
         }

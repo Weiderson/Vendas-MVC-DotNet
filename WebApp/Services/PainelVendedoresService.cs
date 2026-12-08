@@ -78,7 +78,7 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
                 Relacionamento = vendedor.Relacionamento,
                 DtInclusao = vendedor.DtInclusao,
                 DtExclusao = vendedor.DtExclusao,
-                DtExclusaoV = primeiraVenda,
+                DataPrimeiraVenda = primeiraVenda,
                 Situacao = vendedor.Situacao,
                 ValorTotal = total
             }).ToListAsync(cancellationToken);
@@ -123,6 +123,7 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
             .Where(vendedor => vendedor.Situacao.Equals("Inativo", StringComparison.OrdinalIgnoreCase))
             .Sum(vendedor => vendedor.ValorTotal);
 
+        // As vendas dos inativos contam no ano. Só o saldo da meta é redistribuído entre os ativos.
         var saldoMetaAtivos = Math.Max(Convert.ToDecimal(projecao) - vendasInativosAno, 0m);
         var projecaoIndividual = quantidadeVendedoresAtivos > 0
             ? Convert.ToInt64(Math.Floor(saldoMetaAtivos / quantidadeVendedoresAtivos))
@@ -145,6 +146,13 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
             .ThenByDescending(vendedor => vendedor.NomeCompleto)
             .ToList();
 
+        var ativosPorGrupo = vendedoresAtivos.ToLookup(vendedor =>
+            string.Equals(vendedor.Relacionamento?.Trim(), "Externo", StringComparison.OrdinalIgnoreCase));
+        var metaDistribuivel = quantidadeVendedoresAtivos > 0 ? Math.Max(projecao, 0) : 0;
+        var metaExterna = quantidadeVendedoresAtivos > 0
+            ? Math.Round((decimal)metaDistribuivel * ativosPorGrupo[true].Count() / quantidadeVendedoresAtivos, 2)
+            : 0m;
+
         var vendedoresParaGrid = incluirInativos
             ? vendedores
                 .OrderByDescending(vendedor => vendedor.ValorTotal)
@@ -163,7 +171,12 @@ public sealed class PainelVendedoresService : IPainelVendedoresService
             QuantidadeVendedoresPlanejada = quantidadeVendedoresPlanejada,
             VendasInativosAno = vendasInativosAno,
             AnoSelecionado = anoSelecionado,
-            AnosComVendas = anosComVendas
+            AnosComVendas = anosComVendas,
+            MetasPorGrupo =
+            [
+                new("Internos", metaDistribuivel - metaExterna, ativosPorGrupo[false].Sum(vendedor => vendedor.ValorTotal)),
+                new("Externos", metaExterna, ativosPorGrupo[true].Sum(vendedor => vendedor.ValorTotal))
+            ]
         };
     }
 }

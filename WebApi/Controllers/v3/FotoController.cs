@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 using WebApi.Application.ViewModel;
 using WebApi.Domain.Model;
+using WebApi.Infrastructure;
 using WebApi.infrastructure;
 using SkiaSharp;
 
@@ -33,18 +34,9 @@ namespace WebApi.Controllers.v3
         {
             _logger.LogInformation("Buscando fotos.");
             var consulta = _db.Fotos.AsNoTracking();
-            if (pagina.HasValue || tamanhoPagina.HasValue)
-            {
-                var paginaAtual = Math.Max(pagina ?? 1, 1);
-                var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
-                var deslocamento = ((long)paginaAtual - 1) * tamanhoAtual;
-                if (deslocamento > int.MaxValue)
-                    return BadRequest("Página solicitada excede o limite permitido.");
-                consulta = consulta
-                    .OrderBy(f => f.Id)
-                    .Skip((int)deslocamento)
-                    .Take(tamanhoAtual);
-            }
+            if (!Paginacao.TentarAplicar(consulta, pagina, tamanhoPagina, item => item.Id, out consulta))
+                return BadRequest(Paginacao.MensagemLimite);
+
             var fotos = await consulta
                 .Select(foto => new
                 {

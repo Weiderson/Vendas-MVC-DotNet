@@ -1,6 +1,6 @@
 ﻿@inject WebApp.Services.GerenciadorPerfis GerenciadorPerfis
 @{
-    ViewData["Title"] = "Sistema de Vendas";
+    ViewData["Title"] = "Painel de Vendas";
     var existeAdministrador = await GerenciadorPerfis.ExisteAdministradorAsync();
     var perfilConsulta = User.Identity?.IsAuthenticated == true && !User.IsInRole("Administrador");
 }
@@ -11,7 +11,7 @@
         <div class="home-profile-status">
             @if (!existeAdministrador)
             {
-                <div class="alert alert-warning" role="status">Nenhum administrador configurado. Consulte o README.md para configurar o primeiro acesso.</div>
+                <div class="alert alert-warning" role="status" data-aviso="persistente">Nenhum administrador configurado. Consulte o README.md para configurar o primeiro acesso.</div>
             }
             @if (perfilConsulta)
             {
@@ -25,54 +25,17 @@
             <div class="about-icon" aria-hidden="true">
                 <i class="fa-solid fa-chart-line"></i>
             </div>
-            <p class="about-eyebrow">Bem-vindo ao sistema</p>
-            <h1 id="home-title" class="about-title home-title">
-                Acompanhe suas vendas com
-                <span class="about-name">mais clareza</span>
-            </h1>
-            <p class="home-description">Escolha uma área para consultar resultados e informações de vendas.</p>
-
+            <h1 id="home-title" class="about-title home-title">Painel de Vendas</h1>
             <div class="home-actions">
-                <a class="home-action" href="@Url.Action("Index", "VendedorApp")">
-                    <span class="home-action-icon home-action-icon-projection" aria-hidden="true">
-                        <i class="fa-solid fa-chart-column"></i>
-                    </span>
-                    <span class="home-action-copy">
-                        <span class="home-action-title">PROJEÇÃO</span>
-                        <span class="home-action-description">Acompanhe indicadores e resultados por vendedor.</span>
-                        <span class="home-action-cta">Acessar projeção <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                    </span>
-                </a>
-                <a class="home-action" href="@Url.Action("Index", "VendaApi")">
-                    <span class="home-action-icon home-action-icon-api" aria-hidden="true">
-                        <i class="fa-solid fa-plug"></i>
-                    </span>
-                    <span class="home-action-copy">
-                        <span class="home-action-title">API VENDA</span>
-                        <span class="home-action-description">Consulte e explore os registros de vendas.</span>
-                        <span class="home-action-cta">Acessar vendas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                    </span>
-                </a>
-                <a class="home-action" href="@Url.Action("Index", "VendedorApi")">
-                    <span class="home-action-icon home-action-icon-projection" aria-hidden="true">
-                        <i class="fa-solid fa-users"></i>
-                    </span>
-                    <span class="home-action-copy">
-                        <span class="home-action-title">API VENDEDORES</span>
-                        <span class="home-action-description">Gerencie vendedores e suas fotos.</span>
-                        <span class="home-action-cta">Acessar vendedores <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                    </span>
-                </a>
-                <a class="home-action" href="@Url.Action("Index", "ProjecaoApi")">
-                    <span class="home-action-icon home-action-icon-api" aria-hidden="true">
-                        <i class="fa-solid fa-bullseye"></i>
-                    </span>
-                    <span class="home-action-copy">
-                        <span class="home-action-title">API PROJEÇÃO</span>
-                        <span class="home-action-description">Consulte e gerencie as metas anuais.</span>
-                        <span class="home-action-cta">Acessar metas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-                    </span>
-                </a>
+                <div class="home-primary-actions">
+                    <a class="home-action home-action-primary" asp-controller="VendedorApp" asp-action="Index">
+                        <i class="fa-solid fa-chart-column" aria-hidden="true"></i> Abrir projeção
+                    </a>
+                    <a class="home-action home-demo-link" asp-controller="Demonstracao" asp-action="Index">Ver demonstração</a>
+                </div>
+                <a class="home-action" asp-controller="VendaApi" asp-action="Index"><i class="fa-solid fa-receipt" aria-hidden="true"></i> Vendas</a>
+                <a class="home-action" asp-controller="VendedorApi" asp-action="Index"><i class="fa-solid fa-users" aria-hidden="true"></i> Vendedores</a>
+                <a class="home-action" asp-controller="ProjecaoApi" asp-action="Index"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> Metas</a>
             </div>
         </div>
     </section>

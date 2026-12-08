@@ -2,7 +2,7 @@
 @using System.Globalization
 
 @{
-    ViewData["Title"] = "API de Gestão de Vendas";
+    ViewData["Title"] = "Vendas";
 }
 
 @section Styles {
@@ -11,28 +11,36 @@
 }
 
 <div class="site-container">
-    <div class="alert alert-light alert-dismissible fade show connection-status" role="status">
-        <span class="connection-status-content">
-            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
-            <span><span class="textdot">API VENDA</span> consulta os dados pela API.</span>
-        </span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
-    </div>
+    <partial name="_AvisoPerfilConsulta" />
 
     <div id="vendaNotice" class="alert d-none mt-4" role="status">
         <span class="alert-message"></span>
         <button type="button" class="btn-close d-none" data-hide-alert aria-label="Fechar aviso"></button>
     </div>
 
-    <div class="card mt-3">
+    <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
-            <h1 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Vendas</h1>
+            <h1 class="h3 mb-0 page-section-title">Vendas</h1>
             <button type="button"
                     id="novaVendaButton"
                     class="btn btn-primary btn-add-record btn-sm">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i>
                 Nova venda
             </button>
+        </div>
+        <div id="filtrosVendas" class="sales-filters" role="group" aria-label="Filtros de vendas">
+            <div class="sales-filter">
+                <label class="form-label" for="filtroAnoVenda">Ano</label>
+                <select class="form-select form-select-sm" id="filtroAnoVenda">
+                    <option value="">Todos os anos</option>
+                </select>
+            </div>
+            <div class="sales-filter">
+                <label class="form-label" for="filtroVendedorVenda">Vendedor</label>
+                <select class="form-select form-select-sm" id="filtroVendedorVenda">
+                    <option value="">Todos os vendedores</option>
+                </select>
+            </div>
         </div>
         <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-start sales-table">
             <caption class="visually-hidden">Vendas registradas na API, com valor, vendedor e data de inclusão</caption>
@@ -49,13 +57,19 @@
             <tbody>
                 @foreach (var item in Model)
                 {
-                    <tr>
+                    <tr data-ano="@item.DtInclusao.Year" data-vendedor="@item.VendedorId" data-vendedor-nome="@item.VendedorNome">
                         <td>@Html.DisplayFor(modelItem => item.Id)</td>
                         <td>@Html.DisplayFor(modelItem => item.Descricao)</td>
                         <td data-order="@item.Valor.ToString(CultureInfo.InvariantCulture)">
                             @Html.DisplayFor(modelItem => item.ValorCurrency)
                         </td>
-                        <td>@Html.DisplayFor(modelItem => item.VendedorNome)</td>
+                        <td>
+                            @item.VendedorNome
+                            @if (!string.IsNullOrWhiteSpace(item.GrupoVendedor))
+                            {
+                                <small class="d-block text-muted">@item.GrupoVendedor</small>
+                            }
+                        </td>
                         <td data-order="@item.DtInclusao.ToString("yyyy-MM-dd")">
                             @Html.DisplayFor(modelItem => item.DtInclusaoStr)
                         </td>
@@ -176,23 +190,30 @@
                     [7, 15, 30, 'Todos']
                 ],
                 layout: {
-                    topStart: {
-                        buttons: [
-                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>' },
-                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>' },
-                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>' }
+                    topStart: null,
+                    topEnd: null,
+                    top: {
+                        className: 'sales-toolbar',
+                        features: [
+                            { buttons: [
+                                { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { orthogonal: 'planilha' } },
+                                { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>' },
+                                { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>' }
+                            ] },
+                            document.getElementById('filtrosVendas'),
+                            'search'
                         ]
                     }
                 },
                 columnDefs: [
                     { targets: [0, 5], orderable: false },
-                    { targets: 0, className: 'dt-left sale-compact sale-id' },
+                    { targets: 0, className: 'dt-left sale-compact sale-id', responsivePriority: 10001 },
                     { targets: 1, className: 'dt-left sale-wrap' },
-                    { targets: 2, className: 'dt-left sale-compact sale-value' },
-                    { targets: 3, className: 'dt-left sale-wrap sale-seller' },
-                    { targets: 4, className: 'dt-left sale-compact' },
+                    { targets: 2, className: 'dt-left sale-compact sale-value', responsivePriority: 2 },
+                    { targets: 3, className: 'dt-left sale-wrap sale-seller', responsivePriority: 1 },
+                    { targets: 4, className: 'dt-left sale-compact', responsivePriority: 3 },
                     { targets: 5, className: 'dt-center sale-compact' },
-                    { targets: 2, data: { _: '2.display', sort: '2.@@data-order', type: '2.@@data-order' } },
+                    { targets: 2, data: { _: '2.display', sort: '2.@@data-order', type: '2.@@data-order', planilha: '2.@@data-order' } },
                     { targets: 4, data: { _: '4.display', sort: '4.@@data-order', type: '4.@@data-order' } }
                 ],
                 order: [[4, 'desc']],
@@ -201,24 +222,56 @@
                 }
             });
 
+            const filtroAno = document.getElementById('filtroAnoVenda');
+            const filtroVendedor = document.getElementById('filtroVendedorVenda');
+            table.search.fixed('ano-e-vendedor', function (_pesquisa, _dados, indice) {
+                const { ano, vendedor } = table.row(indice).node().dataset;
+                return (!filtroAno.value || filtroAno.value === ano)
+                    && (!filtroVendedor.value || filtroVendedor.value === vendedor);
+            });
+            $(filtroAno).add(filtroVendedor).on('change', () => table.draw());
+            table.ready(function () {
+                const barra = table.table().container().querySelector('.sales-toolbar');
+                const busca = barra.querySelector('.dt-search');
+                if (busca) document.getElementById('filtrosVendas').append(busca);
+                const ano = new URLSearchParams(window.location.search).get('ano');
+                atualizarFiltros(/^[1-9][0-9]{0,3}$/.test(ano) ? ano : '');
+                if (filtroAno.value) {
+                    table.draw();
+                }
+            });
+
+            function atualizarFiltros(anoSelecionado = filtroAno.value) {
+                const anos = new Set();
+                const vendedores = new Map();
+                table.rows().nodes().each(function (linha) {
+                    const { ano, vendedor, vendedorNome } = linha.dataset;
+                    anos.add(ano);
+                    vendedores.set(vendedor, vendedorNome);
+                });
+                if (anoSelecionado) {
+                    anos.add(anoSelecionado);
+                }
+                preencherFiltro(filtroAno, [...anos].sort((a, b) => b - a).map(ano => [ano, ano]), anoSelecionado);
+                preencherFiltro(filtroVendedor, [...vendedores].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')));
+            }
+
+            function preencherFiltro(campo, opcoes, selecionado = campo.value) {
+                campo.options.length = 1;
+                for (const [valor, rotulo] of opcoes) {
+                    campo.add(new Option(rotulo, valor));
+                }
+                campo.value = opcoes.some(([valor]) => valor === selecionado) ? selecionado : '';
+            }
+
             const saleModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalVenda'));
             const deleteModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalExcluirVenda'));
             const antiForgeryToken = document.querySelector(
                 '#vendaAntiForgeryToken input[name="__RequestVerificationToken"]').value;
             let selectedSaleId = null;
-            let noticeTimeout;
 
             function showNotice(message, type) {
-                clearTimeout(noticeTimeout);
-                const notice = $('#vendaNotice').removeClass('d-none alert-success alert-warning').addClass('alert-' + type);
-                notice.attr('role', type === 'warning' ? 'alert' : 'status');
-                notice.find('.alert-message').text(message);
-                notice.find('[data-hide-alert]').toggleClass('d-none', type !== 'warning');
-                if (type === 'success') {
-                    noticeTimeout = setTimeout(function () {
-                        notice.addClass('d-none').find('.alert-message').text('');
-                    }, 5000);
-                }
+                window.mostrarAvisoMvc('vendaNotice', message, type);
             }
 
             function showModalError(selector, message) {
@@ -334,11 +387,12 @@
                     return;
                 }
 
-                const payload = {
+                const dadosVenda = {
                     Id: vendaId ? Number(vendaId) : null,
                     VendedorId: vendedorId,
                     Descricao: descricao,
                     Valor: valor,
+                    __Invariant: 'Valor',
                     DtInclusao: `${dataVenda}T12:00:00`,
                     __RequestVerificationToken: antiForgeryToken
                 };
@@ -350,10 +404,10 @@
                         ? '@Url.Action("UpdateSale", "VendaApi")'
                         : '@Url.Action("CreateSale", "VendaApi")',
                     method: isEdit ? 'PUT' : 'POST',
-                    data: payload
+                    data: dadosVenda
                 }).done(function (vendas) {
                     if (refreshSaleRows(vendas)) {
-                        showNotice(isEdit ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.', 'success');
+                        showNotice(isEdit ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.', isEdit ? 'edit' : 'success');
                     }
                     saleModal.hide();
                 }).fail(function (xhr) {
@@ -390,7 +444,7 @@
                     }
                 }).done(function (vendas) {
                     if (refreshSaleRows(vendas)) {
-                        showNotice('Venda excluída com sucesso.', 'success');
+                        showNotice('Venda excluída com sucesso.', 'delete');
                     }
                     deleteModal.hide();
                 }).fail(function (xhr) {
@@ -411,7 +465,9 @@
                 }
 
                 const rows = vendas.map(createSaleRow);
-                table.clear().rows.add(rows).draw(false);
+                table.clear().rows.add(rows);
+                atualizarFiltros();
+                table.draw(false);
                 table.columns.adjust().responsive.recalc();
                 return true;
             }
@@ -419,6 +475,9 @@
             function createSaleRow(venda) {
                 const row = document.createElement('tr');
                 const date = venda.dtInclusao.slice(0, 10);
+                row.dataset.ano = date.slice(0, 4);
+                row.dataset.vendedor = String(venda.vendedorId);
+                row.dataset.vendedorNome = venda.vendedorNome;
 
                 function addTextCell(value) {
                     const cell = document.createElement('td');
@@ -430,7 +489,13 @@
                 addTextCell(venda.id);
                 addTextCell(venda.descricao);
                 addTextCell(venda.valorCurrency).dataset.order = String(venda.valor);
-                addTextCell(venda.vendedorNome);
+                const vendedor = addTextCell(venda.vendedorNome);
+                if (venda.grupoVendedor) {
+                    const grupo = document.createElement('small');
+                    grupo.className = 'd-block text-muted';
+                    grupo.textContent = venda.grupoVendedor;
+                    vendedor.append(' ', grupo);
+                }
                 addTextCell(venda.dtInclusaoStr).dataset.order = date;
 
                 const actions = document.createElement('td');

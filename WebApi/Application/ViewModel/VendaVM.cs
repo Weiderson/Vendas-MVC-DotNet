@@ -10,6 +10,7 @@ namespace WebApi.Application.ViewModel
         public required string Descricao { get; set; }
 
         public required string VendedorNome { get; set; }
+        public string GrupoVendedor { get; set; } = string.Empty;
 
         public long VendedorId { get; set; }
              

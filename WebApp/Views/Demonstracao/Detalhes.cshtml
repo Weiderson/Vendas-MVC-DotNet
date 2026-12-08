@@ -1,0 +1,29 @@
+@model WebApp.Controllers.DemonstracaoController.VendedorExemplo
+@using System.Globalization
+
+@{
+    ViewData["Title"] = Model.Nome + " · Demonstração";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+<div class="site-container painel-vendas">
+    <a asp-action="Index" asp-route-ano="@Model.Ano">Voltar à demonstração</a>
+    <section class="card mt-3" aria-labelledby="tituloVendedor">
+        <div class="card-body">
+            <h1 class="h3" id="tituloVendedor">@Model.Nome</h1>
+            <p class="text-muted">Vendedor fictício · @Model.Grupo · @Model.Ano</p>
+            <dl class="d-flex flex-wrap gap-4 mb-3">
+                <div><dt>Realizado</dt><dd class="mb-0">@Model.Total.ToString("C2", cultura)</dd></div>
+                <div><dt>Meta</dt><dd class="mb-0">@Model.Meta.ToString("C2", cultura)</dd></div>
+            </dl>
+            <h2 class="h5">Vendas do exemplo</h2>
+            <table class="table">
+                <thead><tr><th scope="col">Data</th><th scope="col">Valor</th></tr></thead>
+                <tbody>
+                    <tr><td>12/03/@Model.Ano</td><td>@Model.Marco.ToString("C2", cultura)</td></tr>
+                    <tr><td>20/07/@Model.Ano</td><td>@Model.Julho.ToString("C2", cultura)</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Text.Json.Serialization;
 
 namespace WebApp.ViewModels
 {
@@ -40,7 +41,8 @@ namespace WebApp.ViewModels
 
         public string MetaIndividualCurrency { get; set; } = string.Empty;
 
-        public DateTime? DtExclusaoV { get; set; }
+        [JsonPropertyName("dtExclusaoV")]
+        public DateTime? DataPrimeiraVenda { get; set; }
 
     }
 }

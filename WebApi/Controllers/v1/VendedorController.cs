@@ -34,18 +34,9 @@ namespace WebApi.Controllers.v1
             var consulta = _db.Vendedores
                 .AsNoTracking()
                 .Where(v => incluirInativos || v.Situacao == "Ativo");
-            if (pagina.HasValue || tamanhoPagina.HasValue)
-            {
-                var paginaAtual = Math.Max(pagina ?? 1, 1);
-                var tamanhoAtual = Math.Clamp(tamanhoPagina ?? 50, 1, 200);
-                var deslocamento = ((long)paginaAtual - 1) * tamanhoAtual;
-                if (deslocamento > int.MaxValue)
-                    return BadRequest("Página solicitada excede o limite permitido.");
-                consulta = consulta
-                    .OrderBy(v => v.Id)
-                    .Skip((int)deslocamento)
-                    .Take(tamanhoAtual);
-            }
+            if (!Paginacao.TentarAplicar(consulta, pagina, tamanhoPagina, item => item.Id, out consulta))
+                return BadRequest(Paginacao.MensagemLimite);
+
             var vendedores = await consulta.ToListAsync();
 
             return Ok(vendedores);
@@ -139,8 +130,8 @@ namespace WebApi.Controllers.v1
             vendedorAtual.Email = vendedor.Email;
             vendedorAtual.DtAlteracao = DateTime.UtcNow;
 
-            _db.Vendedores.Update(vendedorAtual);
-            await _db.SaveChangesAsync();
+            if (!await TentarSalvarAlteracaoAsync())
+                return ConflitoDeSituacao();
 
             _logger.LogInformation("Vendedor {VendedorId} atualizado.", vendedor.Id);
             return Ok();
@@ -152,6 +143,7 @@ namespace WebApi.Controllers.v1
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> UpdateStatus(
             long id,
             [FromBody] VendedorStatusRequest request,
@@ -177,7 +169,8 @@ namespace WebApi.Controllers.v1
             vendedor.DtExclusao = deveFicarAtivo ? null : vendedor.DtExclusao ?? DateTime.UtcNow;
             vendedor.DtAlteracao = DateTime.UtcNow;
             vendedor.Situacao = deveFicarAtivo ? "Ativo" : "Inativo";
-            await _db.SaveChangesAsync(cancellationToken);
+            if (!await TentarSalvarAlteracaoAsync(cancellationToken))
+                return ConflitoDeSituacao();
 
             _logger.LogInformation(
                 "Status do vendedor {VendedorId} atualizado para {Status}.",
@@ -202,12 +195,28 @@ namespace WebApi.Controllers.v1
             vendedor.DtExclusao = DateTime.UtcNow;
             vendedor.DtAlteracao = DateTime.UtcNow;
             vendedor.Situacao = "Inativo";
-            _db.Vendedores.Update(vendedor);
-            await _db.SaveChangesAsync();
+            if (!await TentarSalvarAlteracaoAsync())
+                return ConflitoDeSituacao();
 
             _logger.LogInformation("Exclusão lógica do vendedor {VendedorId} registrada.", id);
             return Ok();
         }
+
+        private async Task<bool> TentarSalvarAlteracaoAsync(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+                return true;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return false;
+            }
+        }
+
+        private ConflictObjectResult ConflitoDeSituacao() =>
+            Conflict("A situação do vendedor mudou durante a operação. Atualize a tela e tente novamente.");
 
         private static bool TryNormalizarSituacao(string? valor, out string resultado)
         {

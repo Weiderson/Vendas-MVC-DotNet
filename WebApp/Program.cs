@@ -72,6 +72,14 @@ builder.Services.AddScoped<UserContext>(services => services.GetRequiredService<
 var localDatabaseConnectionString = builder.Configuration.GetConnectionString("LocalDatabase")
     ?? throw new InvalidOperationException("Connection string 'LocalDatabase' was not found.");
 var localDatabaseConnection = new SqliteConnectionStringBuilder(localDatabaseConnectionString);
+if (builder.Configuration.GetValue<bool>("Database:RequireExistingBusinessFile"))
+{
+    if (!Path.IsPathFullyQualified(localDatabaseConnection.DataSource) || !File.Exists(localDatabaseConnection.DataSource))
+        throw new InvalidOperationException(
+            "Informe o caminho absoluto de um arquivo SQLite existente em ConnectionStrings__LocalDatabase.");
+
+    localDatabaseConnection.Mode = SqliteOpenMode.ReadWrite;
+}
 localDatabaseConnection.DataSource = Path.GetFullPath(
     Path.Combine(builder.Environment.ContentRootPath, localDatabaseConnection.DataSource));
 localDatabaseConnection.ForeignKeys = true;

@@ -398,3 +398,25 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Dados e configurações de cada instalação
+.env
+.env.*
+!.env.example
+secrets.json
+chaves-locais.json
+appsettings.Local.json
+appsettings.*.local.json
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+backup*.sql
+Dados-Locais/
+*.zip
+.cr/
+.idea/

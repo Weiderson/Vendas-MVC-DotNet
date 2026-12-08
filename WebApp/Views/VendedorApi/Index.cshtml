@@ -1,7 +1,8 @@
 @model IReadOnlyList<WebApp.ViewModels.VendedorVM>
 
 @{
-    ViewData["Title"] = "API de Gestão de Vendedores";
+    ViewData["Title"] = "Vendedores";
+    var podeAlterarVendedor = User.IsInRole("Administrador");
 }
 
 @section Styles {
@@ -10,20 +11,14 @@
 }
 
 <div class="site-container">
-    <div class="alert alert-light alert-dismissible fade show connection-status" role="status">
-        <span class="connection-status-content">
-            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
-            <span><span class="textdot">API VENDEDORES</span> consulta os dados pela API.</span>
-        </span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
-    </div>
+    <partial name="_AvisoPerfilConsulta" />
     <div id="vendedorNotice" class="alert d-none mt-4" role="status">
         <span class="alert-message"></span>
         <button type="button" class="btn-close d-none" data-hide-alert aria-label="Fechar aviso"></button>
     </div>
-    <div class="card mt-3">
+    <div class="card mt-3 tela-listagem">
         <div class="card-header d-flex align-items-center justify-content-between gap-3">
-            <h1 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Vendedores</h1>
+            <h1 class="h3 mb-0 page-section-title">Vendedores</h1>
             <button type="button" id="novoVendedorButton" class="btn btn-primary btn-add-record btn-sm">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Novo vendedor
             </button>
@@ -39,7 +34,7 @@
                     <th scope="col">E-mail</th>
                     <th scope="col">Relacionamento</th>
                     <th scope="col">Situação</th>
-                    <th scope="col">Ações</th>
+                    <th scope="col" class="all">Ações</th>
                 </tr>
             </thead>
             <tbody>
@@ -56,29 +51,34 @@
                         <td>@vendedor.Relacionamento</td>
                         <td>@vendedor.Situacao</td>
                         <td>
-                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
-                                    data-vendor-action="details" data-id="@vendedor.Id"
-                                    aria-label="Detalhes do vendedor @vendedor.NomeCompleto" title="Detalhes">
-                                <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
-                            </button>
-                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button det_4"
-                                    data-vendor-action="edit" data-id="@vendedor.Id"
-                                    data-nome="@vendedor.NomeCompleto" data-documento-tipo="@vendedor.DocumentoTipo"
-                                    data-documento-numero="@vendedor.DocumentoNumero" data-telefone="@vendedor.Telefone"
-                                    data-email="@vendedor.Email" data-relacionamento="@vendedor.Relacionamento"
-                                    aria-label="Editar vendedor @vendedor.NomeCompleto" title="Editar">
-                                <i class="fa-solid fa-pencil" aria-hidden="true"></i>
-                            </button>
-                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
-                                    data-vendor-action="photo" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
-                                    data-situacao="@vendedor.Situacao" aria-label="Gerenciar foto de @vendedor.NomeCompleto" title="Foto">
-                                <i class="fa-solid fa-camera" aria-hidden="true"></i>
-                            </button>
-                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button exc_5"
-                                    data-vendor-action="delete" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
-                                    aria-label="Excluir vendedor @vendedor.NomeCompleto" title="Excluir">
-                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                            </button>
+                            <div class="vendor-actions">
+                                <button type="button" class="btn btn-light btn-sm"
+                                        data-vendor-action="photo" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
+                                        data-situacao="@vendedor.Situacao" aria-label="Gerenciar foto de @vendedor.NomeCompleto" title="Foto">
+                                    <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="btn btn-light btn-sm"
+                                        data-vendor-action="details" data-id="@vendedor.Id"
+                                        aria-label="Detalhes do vendedor @vendedor.NomeCompleto" title="Detalhes">
+                                    <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
+                                </button>
+                                @if (podeAlterarVendedor)
+                                {
+                                    <button type="button" class="btn btn-light btn-sm det_4"
+                                            data-vendor-action="edit" data-id="@vendedor.Id"
+                                            data-nome="@vendedor.NomeCompleto" data-documento-tipo="@vendedor.DocumentoTipo"
+                                            data-documento-numero="@vendedor.DocumentoNumero" data-telefone="@vendedor.Telefone"
+                                            data-email="@vendedor.Email" data-relacionamento="@vendedor.Relacionamento"
+                                            aria-label="Editar vendedor @vendedor.NomeCompleto" title="Editar">
+                                        <i class="fa-solid fa-pencil" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-light btn-sm exc_5"
+                                            data-vendor-action="delete" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
+                                            aria-label="Excluir vendedor @vendedor.NomeCompleto" title="Excluir">
+                                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                    </button>
+                                }
+                            </div>
                         </td>
                     </tr>
                 }
@@ -235,6 +235,8 @@
                     }
                 },
                 columnDefs: [
+                    { targets: 1, responsivePriority: 1 },
+                    { targets: 0, responsivePriority: 10001 },
                     { targets: [0, 7], orderable: false },
                     { targets: [0, 1, 2, 3, 4, 5], className: 'dt-left vendor-wrap' },
                     { targets: [6, 7], className: 'dt-center vendor-compact' }
@@ -244,6 +246,10 @@
             });
 
             const form = document.getElementById('vendedorForm');
+            const acoesVendedor = @Json.Serialize(podeAlterarVendedor)
+                ? ['photo', 'details', 'edit', 'delete']
+                : ['photo', 'details'];
+
             const vendorModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalVendedor'));
             const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhesVendedor'));
             let detailsRequestVersion = 0;
@@ -253,7 +259,6 @@
             const photoModal = bootstrap.Modal.getOrCreateInstance(photoModalElement);
             const token = document.querySelector('#vendedorAntiForgeryToken input[name="__RequestVerificationToken"]').value;
             let selectedId = '';
-            let noticeTimeout;
             let photoVendedorId = '';
             let photoId = null;
             let photoActive = false;
@@ -263,15 +268,7 @@
             let photoPreviewUrl = null;
 
             function showNotice(message, type) {
-                clearTimeout(noticeTimeout);
-                const notice = $('#vendedorNotice').removeClass('d-none alert-success alert-warning').addClass('alert-' + type);
-                notice.find('.alert-message').text(message);
-                notice.find('[data-hide-alert]').toggleClass('d-none', type !== 'warning');
-                if (type === 'success') {
-                    noticeTimeout = setTimeout(function () {
-                        notice.addClass('d-none').find('.alert-message').text('');
-                    }, 5000);
-                }
+                window.mostrarAvisoMvc('vendedorNotice', message, type);
             }
 
             function isValidCpf(value) {
@@ -341,12 +338,14 @@
                     row.appendChild(cell);
                 });
 
-                const actions = document.createElement('td');
-                ['details', 'edit', 'photo', 'delete'].forEach(function (action) {
+                const actionCell = document.createElement('td');
+                const actions = document.createElement('div');
+                actions.className = 'vendor-actions';
+                acoesVendedor.forEach(function (action) {
                     const button = document.createElement('button');
                     const title = action === 'details' ? 'Detalhes' : action === 'photo' ? 'Foto' : action === 'edit' ? 'Editar' : 'Excluir';
                     button.type = 'button';
-                    button.className = 'btn btn-light btn-sm custom-button venda-action-button' +
+                    button.className = 'btn btn-light btn-sm' +
                         (action === 'edit' ? ' det_4' : action === 'delete' ? ' exc_5' : '');
                     button.dataset.vendorAction = action;
                     button.dataset.id = String(vendedor.id);
@@ -370,7 +369,8 @@
                     button.appendChild(icon);
                     actions.appendChild(button);
                 });
-                row.appendChild(actions);
+                actionCell.appendChild(actions);
+                row.appendChild(actionCell);
                 return row;
             }
 
@@ -522,7 +522,7 @@
                         return;
                     }
                     photoModal.hide();
-                    showNotice(replacing ? 'Foto substituída com sucesso.' : 'Foto adicionada com sucesso.', 'success');
+                    showNotice(replacing ? 'Foto substituída com sucesso.' : 'Foto adicionada com sucesso.', replacing ? 'edit' : 'success');
                 }).fail(function (xhr) {
                     showPhotoError(xhr.responseJSON?.message || 'Não foi possível salvar a foto. Confira antes de tentar novamente.');
                 }).always(function () {
@@ -553,7 +553,7 @@
                         return;
                     }
                     photoModal.hide();
-                    showNotice('Foto excluída com sucesso.', 'success');
+                    showNotice('Foto excluída com sucesso.', 'delete');
                 }).fail(function (xhr) {
                     showPhotoError(xhr.responseJSON?.message || 'Não foi possível excluir a foto.');
                 }).always(function () {
@@ -633,7 +633,7 @@
                     }
                     vendorModal.hide();
                     refreshVendors().done(function () {
-                        showNotice('Vendedor salvo com sucesso.', 'success');
+                        showNotice(editing ? 'Vendedor atualizado com sucesso.' : 'Vendedor cadastrado com sucesso.', editing ? 'edit' : 'success');
                     }).fail(function () {
                         showNotice('Vendedor salvo, mas a lista não pôde ser atualizada. Recarregue a página.', 'warning');
                     });
@@ -668,7 +668,7 @@
                     }
                     deleteModal.hide();
                     refreshVendors().done(function () {
-                        showNotice('Vendedor excluído definitivamente.', 'success');
+                        showNotice('Vendedor excluído definitivamente.', 'delete');
                     }).fail(function () {
                         showNotice('Vendedor excluído, mas a lista não pôde ser atualizada. Recarregue a página.', 'warning');
                     });

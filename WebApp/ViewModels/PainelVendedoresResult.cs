@@ -12,4 +12,7 @@ public sealed record PainelVendedoresResult
     public required decimal VendasInativosAno { get; init; }
     public required int AnoSelecionado { get; init; }
     public required IReadOnlyList<int> AnosComVendas { get; init; }
+    public required IReadOnlyList<MetaGrupoPainel> MetasPorGrupo { get; init; }
 }
+
+public sealed record MetaGrupoPainel(string Grupo, decimal Meta, decimal Realizado);

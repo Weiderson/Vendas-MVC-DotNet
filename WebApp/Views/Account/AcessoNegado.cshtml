@@ -2,8 +2,19 @@
     ViewData["Title"] = "Acesso negado";
 }
 
-<div class="site-container">
-    <h1 class="h5">Acesso negado</h1>
-    <p>Seu perfil não permite esta operação. Entre em contato com um administrador.</p>
-    <a asp-controller="Home" asp-action="Index">Voltar ao início</a>
+@section Styles {
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+}
+
+<div class="margi-init">
+    <section class="card account-card account-compact mx-auto" aria-labelledby="account-title">
+        <div class="account-heading">
+            <div>
+                <h1 class="h4" id="account-title">Acesso negado</h1>
+                <p class="account-intro">Seu perfil não tem permissão para acessar esta área.</p>
+            </div>
+            <span class="account-watermark" aria-hidden="true"><i class="fa-solid fa-lock"></i></span>
+        </div>
+        <a asp-controller="Home" asp-action="Index">Voltar ao início</a>
+    </section>
 </div>

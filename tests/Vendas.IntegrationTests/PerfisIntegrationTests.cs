@@ -1,8 +1,10 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace Vendas.IntegrationTests;
 
@@ -10,6 +12,96 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
 {
     private const string Aviso = "Nenhum administrador configurado";
     private const string Perfil = "Perfil de consulta";
+
+    [NavegadorFact]
+    public async Task NavegadorPreservaCentavosEPriorizaColunasNoCelular()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using (var db = AmbienteIntegracao.Abrir(ambiente.NegocioDb))
+        {
+            AmbienteIntegracao.Executar(db, """
+                UPDATE Vendas SET Valor = 137.42, Descricao = 'Venda sintética exportada'
+                WHERE Id = (SELECT MIN(Id) FROM Vendas)
+                """);
+        }
+        var script = Path.Combine(projetos.Raiz, "tests", "Vendas.IntegrationTests", "Navegador", "mvc.mjs");
+        var processo = Processo.Criar(ambiente.Diretorio, new()
+        {
+            ["VENDAS_TESTE_SENHA"] = AmbienteIntegracao.Senha
+        }, script, ambiente.WebAppUrl);
+        processo.FileName = "node";
+        var resultado = await Processo.ExecutarAsync(processo, null, TimeSpan.FromMinutes(2));
+        Assert.True(resultado.Codigo == 0, resultado.Saida);
+
+        var arquivo = Assert.Single(Directory.GetFiles(ambiente.Diretorio, "*.xlsx"));
+        using var planilha = ZipFile.OpenRead(arquivo);
+        using var folha = planilha.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var xml = XDocument.Load(folha);
+        var ns = xml.Root!.Name.Namespace;
+        Assert.Contains(xml.Descendants(ns + "c"), celula =>
+            ((string?)celula.Attribute("t") is null or "n") && celula.Element(ns + "v")?.Value == "137.42");
+    }
+
+    [Fact]
+    public async Task DemonstracaoPublicaUsaSomenteDadosFicticios()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using var visitante = AmbienteIntegracao.CriarCliente();
+
+        var inicio = await ObterAsync(visitante, ambiente.WebAppUrl + "/");
+        Assert.Contains("href=\"/Demonstracao\"", inicio.Corpo);
+
+        var painel = await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao");
+        Assert.Equal(HttpStatusCode.OK, painel.Status);
+        Assert.Contains("Camila", painel.Corpo);
+        Assert.Contains("Resultado de 2026", painel.Corpo);
+        Assert.DoesNotContain("Ana Costa", painel.Corpo);
+
+        painel = await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao?ano=2025");
+        Assert.Contains("Resultado de 2025", painel.Corpo);
+        var detalhes = await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao/Detalhes?id=1&ano=2025");
+        Assert.Equal(HttpStatusCode.OK, detalhes.Status);
+        Assert.Contains("Camila", detalhes.Corpo);
+        Assert.Contains("12/03/2025", detalhes.Corpo);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao/Detalhes?id=999&ano=2025")).Status);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await ObterAsync(visitante, ambiente.WebAppUrl + "/Demonstracao?ano=2024")).Status);
+        Assert.Contains("/Account/Login", (await ObterAsync(visitante, ambiente.WebAppUrl + "/VendedorApp")).Url);
+    }
+
+    [Fact]
+    public async Task LoginVoltaAProjecaoEAceitaSomenteDestinoLocal()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        const string projecao = "/VendedorApp?ano=2025";
+
+        using var visitante = AmbienteIntegracao.CriarCliente();
+        using var detalhes = new HttpRequestMessage(HttpMethod.Get, ambiente.WebAppUrl + "/VendedorApp/Details?id=1&ano=2025");
+        detalhes.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        using var sessaoEncerrada = await visitante.SendAsync(detalhes);
+        Assert.Equal(HttpStatusCode.Unauthorized, sessaoEncerrada.StatusCode);
+
+        foreach (var (destino, esperado) in new[] { (projecao, projecao), ("//example.invalid", "/") })
+        {
+            using var cliente = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+            var login = ambiente.WebAppUrl + "/Account/Login";
+            var pagina = await ObterAsync(cliente, login + "?ReturnUrl=" + Uri.EscapeDataString(destino));
+            using var formulario = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Email"] = "consulta@example.invalid",
+                ["Password"] = AmbienteIntegracao.Senha,
+                ["ReturnUrl"] = destino,
+                ["__RequestVerificationToken"] = Antiforgery(pagina.Corpo)
+            });
+            using var resposta = await cliente.PostAsync(login, formulario);
+            Assert.Equal(HttpStatusCode.Found, resposta.StatusCode);
+            Assert.Equal(esperado, resposta.Headers.Location?.OriginalString);
+        }
+    }
 
     [Fact]
     public async Task AvisosAcompanhamAdministradorEPerfil()
@@ -394,6 +486,101 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
             caminho + "?pagina=2147483647&tamanhoPagina=200", token));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InstalacaoRecusaBancoRelativoOuAusente(bool relativo)
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        var caminho = relativo ? "banco-relativo.db" : Path.Combine(ambiente.Diretorio, "banco-ausente.db");
+        var resultados = await Task.WhenAll(
+            ambiente.TentarIniciarComBancoInvalidoAsync("WebApp", caminho),
+            ambiente.TentarIniciarComBancoInvalidoAsync("WebApi", caminho));
+
+        foreach (var resultado in resultados)
+        {
+            Assert.NotEqual(0, resultado.Codigo);
+            Assert.Contains("caminho absoluto de um arquivo SQLite existente", resultado.Saida);
+        }
+        Assert.False(File.Exists(ambiente.UsuariosDb));
+        Assert.False(File.Exists(ambiente.NegocioDb));
+        if (!relativo)
+            Assert.False(File.Exists(caminho));
+    }
+
+    [Fact]
+    public async Task VendasClassicasMantemCentavosEAtualizamOsDoisAnosNoMesmoBanco()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        using (AmbienteIntegracao.Abrir(ambiente.NegocioDb)) { }
+        await ambiente.IniciarAsync(exigirBancoExistente: true);
+        using var administrador = AmbienteIntegracao.CriarCliente();
+        var url = ambiente.WebAppUrl;
+        await LoginAsync(administrador, url, "admin@example.invalid");
+        var tela = await ObterAsync(administrador, url + "/VendaApi");
+        Assert.Equal(HttpStatusCode.OK, tela.Status);
+        Assert.Contains("__Invariant: 'Valor'", tela.Corpo);
+        var token = Antiforgery(tela.Corpo);
+
+        async Task<decimal> TotalAsync(int ano)
+        {
+            var resposta = await EnviarFormularioAsync(administrador, url + "/VendedorApp/UpdateYear", new()
+            {
+                ["ano"] = ano.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["__RequestVerificationToken"] = token
+            });
+            Assert.Equal(HttpStatusCode.OK, resposta.Status);
+            using var painel = JsonDocument.Parse(resposta.Corpo);
+            return painel.RootElement.GetProperty("totalVendasAtivas").GetDecimal();
+        }
+
+        async Task<JsonDocument> SalvarAsync(HttpMethod metodo, string caminho, Dictionary<string, string> campos)
+        {
+            campos["__Invariant"] = "Valor";
+            campos["__RequestVerificationToken"] = token;
+            using var formulario = new FormUrlEncodedContent(campos);
+            using var requisicao = new HttpRequestMessage(metodo, url + caminho) { Content = formulario };
+            using var resposta = await administrador.SendAsync(requisicao);
+            var corpo = await resposta.Content.ReadAsStringAsync();
+            Assert.True(resposta.IsSuccessStatusCode, corpo);
+            return JsonDocument.Parse(corpo);
+        }
+
+        var anoAtual = WebApi.Infrastructure.HoraBrasil.Hoje.Year;
+        var anoAnterior = anoAtual - 1;
+        var totalAnterior = await TotalAsync(anoAnterior);
+        var totalAtual = await TotalAsync(anoAtual);
+        const string descricao = "Venda clássica de teste com centavos";
+
+        using var criacao = await SalvarAsync(HttpMethod.Post, "/VendaApi/CreateSale", new()
+        {
+            ["VendedorId"] = "1", ["Descricao"] = descricao, ["Valor"] = "137.42",
+            ["DtInclusao"] = $"{anoAnterior}-12-31T12:00:00"
+        });
+        var criada = criacao.RootElement.EnumerateArray().Single(venda => venda.GetProperty("descricao").GetString() == descricao);
+        var id = criada.GetProperty("id").GetInt64();
+        Assert.Equal(137.42m, criada.GetProperty("valor").GetDecimal());
+        Assert.EndsWith("137,42", criada.GetProperty("valorCurrency").GetString());
+        var tabela = await ObterAsync(administrador, url + "/VendaApi");
+        Assert.Equal(HttpStatusCode.OK, tabela.Status);
+        Assert.Contains("137,42", tabela.Corpo);
+        Assert.Equal($"31/12/{anoAnterior}", criada.GetProperty("dtInclusaoStr").GetString());
+        Assert.Equal(totalAnterior + 137.42m, await TotalAsync(anoAnterior));
+        Assert.Equal(totalAtual, await TotalAsync(anoAtual));
+
+        using var edicao = await SalvarAsync(HttpMethod.Put, "/VendaApi/UpdateSale", new()
+        {
+            ["Id"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture), ["VendedorId"] = "1",
+            ["Descricao"] = descricao, ["Valor"] = "201.77", ["DtInclusao"] = $"{anoAtual}-01-01T12:00:00"
+        });
+        var editada = edicao.RootElement.EnumerateArray().Single(venda => venda.GetProperty("id").GetInt64() == id);
+        Assert.Equal(201.77m, editada.GetProperty("valor").GetDecimal());
+        Assert.EndsWith("201,77", editada.GetProperty("valorCurrency").GetString());
+        Assert.Equal($"01/01/{anoAtual}", editada.GetProperty("dtInclusaoStr").GetString());
+        Assert.Equal(totalAnterior, await TotalAsync(anoAnterior));
+        Assert.Equal(totalAtual + 201.77m, await TotalAsync(anoAtual));
+    }
+
     [Fact]
     public async Task PainelRenderizaMetaRedistribuidaERejeitaAnoInvalido()
     {
@@ -410,6 +597,16 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
         Assert.Equal(HttpStatusCode.OK, painel.Status);
         Assert.Contains("3.000.000.000", painel.Corpo);
 
+        var lista = await ObterAsync(cliente, ambiente.WebAppUrl + "/ProjecaoApi");
+        Assert.Equal(HttpStatusCode.OK, lista.Status);
+        Assert.Contains("3.000.000.000", lista.Corpo);
+        var metas = await ObterAsync(cliente, ambiente.WebAppUrl + "/ProjecaoApi/Listar");
+        Assert.Equal(HttpStatusCode.OK, metas.Status);
+        using var metasJson = JsonDocument.Parse(metas.Corpo);
+        Assert.Contains(metasJson.RootElement.EnumerateArray(), item =>
+            item.GetProperty("ano").GetInt32() == 2026 && item.GetProperty("valor").GetInt64() == 3_000_000_000);
+        Assert.Contains(metasJson.RootElement.EnumerateArray(), item => item.GetProperty("ano").GetInt32() == 2025);
+
         var pagina = await ObterAsync(cliente, ambiente.WebAppUrl + "/Account/Login");
         var atualizacao = await EnviarFormularioAsync(cliente, ambiente.WebAppUrl + "/VendedorApp/UpdateYear", new()
         {
@@ -419,6 +616,44 @@ public sealed class PerfisIntegrationTests(ProjetosFixture projetos) : IClassFix
         var metaIndividual = json.RootElement.GetProperty("projecaoIndividualCurrency").GetString();
         Assert.Contains(WebUtility.HtmlEncode(metaIndividual!), painel.Corpo);
         Assert.Equal(HttpStatusCode.BadRequest, (await ObterAsync(cliente, ambiente.WebAppUrl + "/VendedorApp?ano=9999")).Status);
+    }
+
+    [Fact]
+    public async Task AtualizaMetasPorGrupoAoTrocarAnoEInativarVendedor()
+    {
+        await using var ambiente = new AmbienteIntegracao(projetos);
+        await ambiente.IniciarAsync();
+        using var cliente = AmbienteIntegracao.CriarCliente();
+        var url = ambiente.WebAppUrl;
+        await LoginAsync(cliente, url, "admin@example.invalid");
+        var tela = await ObterAsync(cliente, url + "/VendedorApp?ano=2026");
+        var token = Antiforgery(tela.Corpo);
+        Assert.Contains("data-grupo=\"Externos\"", tela.Corpo);
+
+        async Task<JsonDocument> AtualizarAsync(string acao, string ano, string? id = null)
+        {
+            var campos = new Dictionary<string, string> { ["ano"] = ano, ["__RequestVerificationToken"] = token };
+            if (id != null)
+                campos["id"] = id;
+            var resposta = await EnviarFormularioAsync(cliente, url + "/VendedorApp/" + acao, campos);
+            Assert.Equal(HttpStatusCode.OK, resposta.Status);
+            return JsonDocument.Parse(resposta.Corpo);
+        }
+
+        static decimal MetaExterna(JsonDocument painel) => painel.RootElement.GetProperty("metasPorGrupo")
+            .EnumerateArray().Single(grupo => grupo.GetProperty("grupo").GetString() == "Externos")
+            .GetProperty("meta").GetDecimal();
+
+        using var anoAtual = await AtualizarAsync("UpdateYear", "2026");
+        using var anoAnterior = await AtualizarAsync("UpdateYear", "2025");
+        Assert.True(MetaExterna(anoAtual) > 0);
+        Assert.True(MetaExterna(anoAnterior) > 0);
+        Assert.NotEqual(MetaExterna(anoAtual), MetaExterna(anoAnterior));
+        var externoId = anoAtual.RootElement.GetProperty("vendedores").EnumerateArray()
+            .Single(vendedor => vendedor.GetProperty("relacionamento").GetString() == "Externo")
+            .GetProperty("id").GetRawText();
+        using var aposInativar = await AtualizarAsync("Delete", "2026", externoId);
+        Assert.Equal(0m, MetaExterna(aposInativar));
     }
 
     [Fact]

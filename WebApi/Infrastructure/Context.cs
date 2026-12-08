@@ -15,12 +15,15 @@ namespace WebApi.infrastructure
             modelBuilder.Entity<Vendedor>(entity =>
             {
                 entity.HasKey(e => e.Id);
+                entity.Property(e => e.Situacao).IsConcurrencyToken();
+                entity.Property(e => e.DtExclusao).IsConcurrencyToken();
             });
 
 
             modelBuilder.Entity<Venda>(entity =>
             {
                 entity.HasKey(e => e.Id);
+                entity.Property(e => e.DtExclusao).IsConcurrencyToken();
                 entity.HasOne<Vendedor>().WithMany().HasForeignKey(e => e.VendedorId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
@@ -36,6 +39,7 @@ namespace WebApi.infrastructure
             modelBuilder.Entity<Projecao>(entity =>
             {
                 entity.HasKey(e => e.Id);
+                entity.Property(e => e.DtExclusao).IsConcurrencyToken();
                 entity.HasIndex(e => e.Ano).IsUnique();
             });                   
 

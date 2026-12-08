@@ -1,14 +1,14 @@
 # Sistema de Projeção de Vendas
 
-**ASP.NET Core MVC · .NET 10**
+**ASP.NET Core MVC · .NET 10 · Interface atualizada**
 
 Acompanhe as vendas do ano, compare o realizado com a meta e consulte o desempenho de cada vendedor. Administradores também podem gerenciar vendas, vendedores, fotos, metas e perfis de acesso.
 
 ## Visão geral
 
-![Painel de projeção do MVC com dados fictícios, progresso da meta e resultados por vendedor](docs/images/painel-projecao.png)
+![Demonstração da projeção de vendas, com progresso da meta anual e resultados por vendedor](docs/images/painel-projecao.png)
 
-O painel da imagem usa dados fictícios. Para abrir o painel, inicie a aplicação localmente e entre com uma conta confirmada.
+Com a aplicação em execução, escolha **Ver demonstração** na página inicial ou abra [a demonstração local](http://localhost:5085/Demonstracao). Ela usa dados fictícios e pode ser acessada sem cadastro.
 
 ## O que você pode fazer
 
@@ -37,6 +37,7 @@ dotnet run --project ./WebApp/WebApp.csproj --launch-profile http
 | Recurso | Endereço local |
 | --- | --- |
 | Página inicial | [Sistema de Vendas](http://localhost:5085/) |
+| Demonstração sem login | [Demonstração](http://localhost:5085/Demonstracao) |
 | Painel anual | [Projeção](http://localhost:5085/VendedorApp) |
 | Gestão de vendas | [Vendas](http://localhost:5085/VendaApi) |
 | Cadastro e consulta | [Vendedores](http://localhost:5085/VendedorApi) |
@@ -56,6 +57,18 @@ dotnet run --project ./WebApp/WebApp.csproj -- --configurar-administrador
 
 </details>
 
+### Instalar com um banco de negócio existente
+
+Restaure o backup de `WebApi.db` e configure o mesmo caminho absoluto na API e no WebApp. Defina as duas variáveis no ambiente de cada serviço ou em uma sessão do PowerShell antes de iniciar ambos a partir dela.
+
+```powershell
+$bancoNegocio = (Resolve-Path -LiteralPath 'C:\Dados\Vendas\WebApi.db').Path
+$env:ConnectionStrings__LocalDatabase = "Data Source=$bancoNegocio"
+$env:Database__RequireExistingBusinessFile = 'true'
+```
+
+Com essa opção, os serviços encerram a inicialização se o caminho for relativo ou se o arquivo não existir. O banco de contas `WebAppUsers.db` tem configuração própria em `ConnectionStrings__LocalUsersDatabase`. Após iniciar, entre no sistema e confira uma venda conhecida na listagem e seu valor no painel do ano correspondente.
+
 ## Arquitetura
 
 | Parte | Responsabilidade |
@@ -70,7 +83,7 @@ O WebApp mantém as contas em um banco separado. O painel consulta o banco de ne
 <details>
 <summary>Dados de demonstração e migrações</summary>
 
-Para testar os fluxos com dados fictícios, configure `Database__SeedDemoData=true` na API antes de iniciar com um banco de negócio vazio. O processo de carga preserva registros que já existem.
+A demonstração pública usa dados fictícios próprios. Para testar também os fluxos com login, configure `Database__SeedDemoData=true` na API antes de iniciar com um banco de negócio vazio. O processo de carga preserva registros que já existem.
 
 Faça uma cópia de segurança antes de atualizar um banco usado em outra instalação. As migrações verificam os vínculos de vendas e fotos. Projeções excluídas logicamente continuam reservando o ano de referência.
 
@@ -84,9 +97,9 @@ dotnet test ./tests/Vendas.IntegrationTests/Vendas.IntegrationTests.csproj
 
 ## Evolução do projeto
 
-A primeira versão do MVC, em .NET 9, está disponível na tag [mvc-original-2025](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/mvc-original-2025).
-
-A interface em Angular é mantida em um repositório separado. [Vendas-Angular-DotNet](https://github.com/Weiderson/Vendas-Angular-DotNet)
+- A [versão anterior do MVC em .NET 10](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/main) está na branch `main`.
+- A [versão original em .NET 9](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/mvc-original-2025) está na tag `mvc-original-2025`.
+- A [versão Angular](https://github.com/Weiderson/Vendas-Angular-DotNet) tem repositório próprio.
 
 ## Autor
 
