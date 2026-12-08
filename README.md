@@ -6,9 +6,9 @@ Acompanhe as vendas do ano, compare o realizado com a meta e consulte o desempen
 
 ## Visão geral
 
-![Demonstração da projeção de vendas, com progresso da meta anual e resultados por vendedor](docs/images/painel-projecao.png)
+![Painel de projeção após o login, com resumo anual, progresso das metas, tabela de vendedores e detalhes da projeção](docs/images/painel-projecao.png)
 
-Com a aplicação em execução, escolha **Ver demonstração** na página inicial ou abra [a demonstração local](http://localhost:5085/Demonstracao). Ela usa dados fictícios e pode ser acessada sem cadastro.
+A captura mostra o painel após o login, com dados fictícios. Para experimentar o sistema sem cadastro, escolha **Ver demonstração** na página inicial ou abra [a demonstração local](http://localhost:5085/Demonstracao) com a aplicação em execução.
 
 ## O que você pode fazer
 
