@@ -1,0 +1,45 @@
+@model WebApp.ViewModels.VerifyEmailViewModel
+@{
+    ViewData["Title"] = "Reenviar confirmação";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+}
+
+<div class="margi-init">
+    <div class="card account-card box2 warning mx-auto text-center">
+        <div class="panel-heading">
+            <div class="account-icon" aria-hidden="true">
+                <i class="fa-solid fa-paper-plane"></i>
+            </div>
+        </div>
+        <hr class="config1" />
+        <div class="panel-body">
+            <h1 class="h4 itemLogin">Reenviar confirmação de e-mail</h1>
+            @if (TempData["StatusMessage"] is string statusMessage)
+            {
+                <div class="alert alert-info account-status-message" role="status">@statusMessage</div>
+            }
+            <form asp-action="ResendConfirmation" asp-controller="Account" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger account-validation-message" role="alert">
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
+                <div class="form-group itemLogin">
+                    <label asp-for="Email" class="form-label">E-mail</label>
+                    <input asp-for="Email" type="email" autocomplete="email" class="form-control input-sm" placeholder="nome@exemplo.com" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+                <div class="form-group itemLogin">
+                    <button type="submit" class="btn btn-light account-primary input-sm">Enviar novo link</button>
+                </div>
+            </form>
+            <a asp-controller="Account" asp-action="Login">Voltar para o login</a>
+        </div>
+        <hr class="config2" />
+        <blockquote class="itemLogin iconeLoginConfig">
+            <p>Se sua conta ainda não foi confirmada, enviaremos um novo link para o e-mail informado.</p>
+        </blockquote>
+    </div>
+</div>

@@ -1,57 +1,92 @@
 # Sistema de Projeção de Vendas
 
-**Versão original de 2025 · ASP.NET Core MVC e .NET 9**
+**ASP.NET Core MVC · .NET 10**
 
-Esta é a primeira versão do sistema de projeção de vendas. Ela reúne um painel anual por vendedor, consultas de metas e uma API para operações de vendas e cadastro.
-
-O suporte ao .NET 9 terminou em 10 de novembro de 2026. Esta versão fica como registro histórico do projeto. [Política de suporte do .NET](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)
-
-[Ver a versão atualizada do MVC](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/atualizacao)
+Acompanhe as vendas do ano, compare o realizado com a meta e consulte o desempenho de cada vendedor. Administradores também podem gerenciar vendas, vendedores, fotos, metas e perfis de acesso.
 
 ## Visão geral
 
-![Painel de projeção da versão original do MVC, com gráfico de vendas, meta anual e resultados por vendedor](docs/images/painel-projecao-2025.png)
+![Painel de projeção do MVC com dados fictícios, progresso da meta e resultados por vendedor](docs/images/painel-projecao.png)
 
-*Captura do painel original com dados fictícios.*
-
-Para reproduzir o painel, cadastre uma meta para o ano atual, vendedores e vendas de exemplo.
+O painel da imagem usa dados fictícios. Para abrir o painel, inicie a aplicação localmente e entre com uma conta confirmada.
 
 ## O que você pode fazer
 
-- Consultar a projeção de vendas e detalhar os vendedores pelo painel.
-- Gerenciar projeções, vendas e vendedores pela API.
-- Gerenciar fotos de vendedores pela API v3.
+- **Acompanhar resultados.** Consulte o total vendido, o progresso da meta anual e os detalhes de cada vendedor.
+- **Gerenciar vendas e vendedores.** Cadastre vendas, atualize registros e fotos e inative vendedores preservando o histórico.
+- **Gerenciar metas.** Cadastre e acompanhe as metas anuais.
+- **Controlar o acesso.** O perfil **Consulta** pode visualizar os dados. Administradores podem alterar registros e gerenciar perfis.
 
 ## Executar localmente
 
-Use o **SDK .NET 9** e uma instância do **SQL Server**. Para aplicar as migrações pelo terminal, instale também o **dotnet-ef 9**.
+Use o **SDK .NET 10** e o **PowerShell no Windows**. A configuração de desenvolvimento usa **SQLite**. Os endereços HTTP deste guia são para desenvolvimento local. Fora desse ambiente, use HTTPS na comunicação entre o WebApp e a API.
 
-1. Configure as conexões dos bancos de contas e de vendas. No `WebApp`, as chaves são `DefaultConnection` e `VendedorConnection`. No `WebApi`, configure `ClientesDatabase` para apontar para o mesmo banco de vendas.
-2. Aplique as migrações a partir da raiz do projeto. Os scripts SQL originais também estão em [SqlScripts](SqlScripts).
+1. Configure as chaves JWT e interna nos dois projetos. [Guia de configuração das chaves](docs/configuracao-chaves.md)
+2. Inicie a API em um terminal PowerShell, a partir da raiz do repositório.
 
 ```powershell
-dotnet ef database update --project ./WebApp/WebApp.csproj --context UserContext
-dotnet ef database update --project ./WebApi/WebApi.csproj --context Context
+dotnet run --project ./WebApi/WebApi.csproj --launch-profile http
 ```
 
-3. Se o certificado HTTPS de desenvolvimento ainda não for confiável, execute `dotnet dev-certs https --trust`. Inicie a API com o perfil `https`, pois o WebApp original usa a porta `7141` para acessá-la. Inicie o WebApp em outro terminal.
+3. Inicie o WebApp em outro terminal, também na raiz.
 
 ```powershell
-dotnet run --project ./WebApi/WebApi.csproj --launch-profile https
 dotnet run --project ./WebApp/WebApp.csproj --launch-profile http
 ```
 
-Acesse [a página inicial](http://localhost:5085/) ou [o Swagger da API](https://localhost:7141/swagger).
+| Recurso | Endereço local |
+| --- | --- |
+| Página inicial | [Sistema de Vendas](http://localhost:5085/) |
+| Painel anual | [Projeção](http://localhost:5085/VendedorApp) |
+| Gestão de vendas | [Vendas](http://localhost:5085/VendaApi) |
+| Cadastro e consulta | [Vendedores](http://localhost:5085/VendedorApi) |
+| Gestão de metas anuais | [Metas](http://localhost:5085/ProjecaoApi) |
+| Documentação da API em desenvolvimento | [Swagger](http://localhost:5152/swagger) |
+
+<details>
+<summary>Avaliar os fluxos com login</summary>
+
+Crie uma conta e confirme o e-mail. Em desenvolvimento, se o SMTP estiver desativado, consulte o link de confirmação no terminal do WebApp. As novas contas recebem o perfil **Consulta**.
+
+Para definir o primeiro administrador, execute o comando abaixo e informe o e-mail de uma conta confirmada. Entre novamente depois de alterar o perfil.
+
+```powershell
+dotnet run --project ./WebApp/WebApp.csproj -- --configurar-administrador
+```
+
+</details>
 
 ## Arquitetura
 
 | Parte | Responsabilidade |
 | --- | --- |
-| `WebApp/` | Interface MVC, autenticação com ASP.NET Core Identity e painel de vendas. |
-| `WebApi/` | API REST versionada e operações de negócio com Entity Framework Core. |
+| `WebApp/` | Interface ASP.NET Core MVC, autenticação com Identity e painel. |
+| `WebApi/` | API REST versionada, autenticação JWT, regras de negócio, migrações e dados de exemplo. |
 | `RazorClassLibrary/` | Componentes Razor compartilhados. |
+| `tests/Vendas.IntegrationTests/` | Testes xUnit com bancos e serviços temporários. |
 
-O SQL Server armazena as contas e os dados de vendas em bancos separados. A API v1 usa exclusão lógica em projeções, vendas e vendedores. A v2 inclui a exclusão física de vendedores, e a v3 trata de fotos.
+O WebApp mantém as contas em um banco separado. O painel consulta o banco de negócio e as alterações passam pela API. A interface usa DataTables nas listagens e Chart.js nos gráficos. [Auditoria técnica da API](docs/auditoria-completa-api.md)
+
+<details>
+<summary>Dados de demonstração e migrações</summary>
+
+Para testar os fluxos com dados fictícios, configure `Database__SeedDemoData=true` na API antes de iniciar com um banco de negócio vazio. O processo de carga preserva registros que já existem.
+
+Faça uma cópia de segurança antes de atualizar um banco usado em outra instalação. As migrações verificam os vínculos de vendas e fotos. Projeções excluídas logicamente continuam reservando o ano de referência.
+
+</details>
+
+### Testes
+
+```powershell
+dotnet test ./tests/Vendas.IntegrationTests/Vendas.IntegrationTests.csproj
+```
+
+## Evolução do projeto
+
+A primeira versão do MVC, em .NET 9, está disponível na tag [mvc-original-2025](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/mvc-original-2025).
+
+A interface em Angular é mantida em um repositório separado. [Vendas-Angular-DotNet](https://github.com/Weiderson/Vendas-Angular-DotNet)
 
 ## Autor
 

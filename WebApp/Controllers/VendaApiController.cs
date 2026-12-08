@@ -1,102 +1,216 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
-using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
 using WebApp.Models;
+using WebApp.Model;
+using WebApp.Services;
 using WebApp.ViewModels;
 
 namespace WebApp.Controllers
 {
-    public class VendaAPIController : Controller
+    [Authorize]
+    public class VendaApiController : Controller
     {
-        #region SESSÃO DESTINADA A VARIÁVEIS
+        private readonly ILogger<VendaApiController> _logger;
+        private readonly Uri _apiBaseAddress;
+        private readonly IVendaApiService _vendaApiService;
 
-        private readonly Data.AppContext _db;
-
-        public VendaAPIController(Data.AppContext db)
+        public VendaApiController(
+            WebApiClientSettings webApiClientSettings,
+            ILogger<VendaApiController> logger,
+            IVendaApiService vendaApiService)
         {
-            _db = db;
-            SetarVar();
+            _logger = logger;
+            _apiBaseAddress = webApiClientSettings.BaseAddress;
+            _vendaApiService = vendaApiService;
         }
-
-        public string Site { get; set; }
-
-        public Uri Uri { get; set; }
-
-        public JsonSerializerSettings? Jsonserializersettings { get; set; }
-
-        public void SetarVar()
-        {
-            Site = "site3";
-
-            string? local = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
-
-            if (local != null)
-            {
-                if (local == "Producao")
-                    Uri = new Uri("https://localhost:8081/");
-                else
-                    Uri = new Uri("https://localhost:7141/");
-            }
-
-            //https://stackoverflow.com/questions/31813055/how-to-handle-null-empty-values-in-jsonconvert-deserializeobject
-            Jsonserializersettings = new JsonSerializerSettings
-            {
-                NullValueHandling = NullValueHandling.Ignore,
-                MissingMemberHandling = MissingMemberHandling.Ignore
-            };
-        }
-
-        #endregion VARIÁVEIS - SESSÃO DESTINADA A VARIÁVEIS GLOBAIS
-
-        #region API - SESSÃO DESTINADA AOS MÉTODOS DE ACESSO A APIS
 
         [HttpGet]
         public async Task<IActionResult> Index()
         {
             try
             {
-                IEnumerable<VendaVM>? venda = new List<VendaVM>();
-                using (var client = new HttpClient())
-                {
-                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                    client.BaseAddress = Uri;
-                    HttpResponseMessage response = await client.GetAsync("api/v1/venda").ConfigureAwait(true);
-                    if (response.IsSuccessStatusCode)
-                    {
-                        var result = await response.Content.ReadAsStringAsync();
-                        venda = JsonConvert.DeserializeObject<IEnumerable<VendaVM>>(result, Jsonserializersettings);
-                    }
-                }
-
-                var listavenda = venda?.Select(
-                    v =>
-                    {
-                        v.ValorCurrency = string.Format(new CultureInfo("pt-BR", false), "{0:c0}", v.Valor);
-                        v.DtInclusaoStr = v.DtInclusao.ToString("dd/MM/yyyy");
-                        return v;
-                    })
-                    .OrderByDescending(o => o.Valor)
-                    .ThenBy(o => o.VendedorNome);
-
-                return View(listavenda);
+                var vendas = await _vendaApiService.ObterVendasAsync(
+                    HttpContext.RequestAborted);
+                return View(vendas);
             }
-            catch (Exception ex)
+            catch (UnauthorizedAccessException ex)
             {
+                _logger.LogWarning(ex, "A conta autenticada não foi encontrada.");
+                return Unauthorized();
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogError(ex, "A API de vendas está indisponível.");
                 return View(
                     "ErroAPI",
                     new ErroAPIViewModel
                     {
                         Erro = true,
-                        Mensagem = ex.Message,
+                        Mensagem = "A API está indisponível no momento.",
+                        StatusCode = (int)HttpStatusCode.BadGateway,
+                        Url = new Uri(_apiBaseAddress, "api/v1/venda").ToString(),
+                        Site = "API Web"
+                    });
+            }
+            catch (InvalidDataException ex)
+            {
+                _logger.LogError(ex, "A API de vendas retornou dados inválidos.");
+                return View(
+                    "ErroAPI",
+                    new ErroAPIViewModel
+                    {
+                        Erro = true,
+                        Mensagem = "A API retornou uma resposta inválida.",
                         StatusCode = (int)HttpStatusCode.InternalServerError,
-                        Url = Uri.ToString(),
+                        Url = _apiBaseAddress.ToString(),
+                        Site = "API Web"
+                    });
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogError(ex, "Não foi possível interpretar a resposta da API de vendas.");
+                return View(
+                    "ErroAPI",
+                    new ErroAPIViewModel
+                    {
+                        Erro = true,
+                        Mensagem = "A resposta da API não pôde ser processada.",
+                        StatusCode = (int)HttpStatusCode.BadGateway,
+                        Url = new Uri(_apiBaseAddress, "api/v1/venda").ToString(),
                         Site = "API Web"
                     });
             }
         }
 
-        #endregion API - SESSÃO DESTINADA AOS MÉTODOS DE ACESSO A APIS
+        [HttpGet]
+        public async Task<IActionResult> VendedoresAtivos()
+        {
+            var vendedores = await _vendaApiService.ObterVendedoresAtivosAsync(
+                HttpContext.RequestAborted);
+            return Json(vendedores);
+        }
+
+        [HttpPost]
+        [Authorize(Roles = PerfisAcesso.Administrador)]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateSale(Venda venda)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(new { message = "Dados da venda inválidos." });
+            }
+
+            try
+            {
+                await _vendaApiService.CriarVendaAsync(
+                    venda,
+                    HttpContext.RequestAborted);
+                return await AtualizarListaAposOperacaoAsync();
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex, "Não foi possível criar a venda.");
+                return StatusCode(
+                    ex.StatusCode == HttpStatusCode.BadRequest
+                        ? StatusCodes.Status400BadRequest
+                        : StatusCodes.Status502BadGateway,
+                    new { message = ex.StatusCode == HttpStatusCode.BadRequest
+                        ? ex.Message : "Não foi possível confirmar o cadastro. Confira a lista antes de tentar novamente." });
+            }
+            catch (TaskCanceledException ex) when (!HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "Não foi possível confirmar o cadastro da venda.");
+                return StatusCode(StatusCodes.Status504GatewayTimeout,
+                    new { message = "Não foi possível confirmar o cadastro. Confira a lista antes de tentar novamente." });
+            }
+        }
+
+        [HttpPut]
+        [Authorize(Roles = PerfisAcesso.Administrador)]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateSale(Venda venda)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(new { message = "Dados da venda inválidos." });
+            }
+
+            try
+            {
+                await _vendaApiService.AtualizarVendaAsync(
+                    venda,
+                    HttpContext.RequestAborted);
+                return await AtualizarListaAposOperacaoAsync();
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex, "Não foi possível atualizar a venda {VendaId}.", venda.Id);
+                return StatusCode(
+                    ex.StatusCode == HttpStatusCode.BadRequest
+                        ? StatusCodes.Status400BadRequest
+                        : StatusCodes.Status502BadGateway,
+                    new { message = ex.Message });
+            }
+        }
+
+        [HttpDelete]
+        [Authorize(Roles = PerfisAcesso.Administrador)]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteSale(long id)
+        {
+            try
+            {
+                await _vendaApiService.ExcluirVendaAsync(
+                    id,
+                    HttpContext.RequestAborted);
+                return await AtualizarListaAposOperacaoAsync();
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex, "Não foi possível excluir a venda {VendaId}.", id);
+                return StatusCode(
+                    StatusCodes.Status502BadGateway,
+                    new { message = ex.Message });
+            }
+        }
+
+        private async Task<IActionResult> AtualizarListaAposOperacaoAsync()
+        {
+            try
+            {
+                var vendas = await _vendaApiService.ObterVendasAsync(HttpContext.RequestAborted);
+                return Json(ToSaleRows(vendas));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException or InvalidDataException or JsonException
+                || ex is TaskCanceledException && !HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "A operação foi concluída, mas a lista de vendas não foi atualizada.");
+                return Json(new
+                {
+                    operacaoConcluida = true,
+                    message = "A operação foi concluída, mas a lista não pôde ser atualizada. Recarregue a página."
+                });
+            }
+        }
+
+        private static object[] ToSaleRows(IReadOnlyList<VendaVM> vendas)
+        {
+            return vendas
+                .Select(venda => new
+                {
+                    id = venda.Id,
+                    descricao = venda.Descricao,
+                    valor = venda.Valor,
+                    valorCurrency = venda.ValorCurrency,
+                    vendedorNome = venda.VendedorNome,
+                    vendedorId = venda.VendedorId,
+                    dtInclusao = venda.DtInclusao,
+                    dtInclusaoStr = venda.DtInclusaoStr
+                })
+                .Cast<object>()
+                .ToArray();
+        }
     }
 }

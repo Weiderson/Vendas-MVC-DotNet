@@ -1,0 +1,683 @@
+@model IReadOnlyList<WebApp.ViewModels.VendedorVM>
+
+@{
+    ViewData["Title"] = "API de Gestão de Vendedores";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/datatable/datatables.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/datatable.css" asp-append-version="true" />
+}
+
+<div class="site-container">
+    <div class="alert alert-light alert-dismissible fade show connection-status" role="status">
+        <span class="connection-status-content">
+            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
+            <span><span class="textdot">API VENDEDORES</span> consulta os dados pela API.</span>
+        </span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
+    </div>
+    <div id="vendedorNotice" class="alert d-none mt-4" role="status">
+        <span class="alert-message"></span>
+        <button type="button" class="btn-close d-none" data-hide-alert aria-label="Fechar aviso"></button>
+    </div>
+    <div class="card mt-3">
+        <div class="card-header d-flex align-items-center justify-content-between gap-3">
+            <h1 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Vendedores</h1>
+            <button type="button" id="novoVendedorButton" class="btn btn-primary btn-add-record btn-sm">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Novo vendedor
+            </button>
+        </div>
+        <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-start vendor-api-table">
+            <caption class="visually-hidden">Vendedores cadastrados na API</caption>
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Vendedor</th>
+                    <th scope="col">Documento</th>
+                    <th scope="col">Telefone</th>
+                    <th scope="col">E-mail</th>
+                    <th scope="col">Relacionamento</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var vendedor in Model)
+                {
+                    <tr>
+                        <td>@vendedor.Id</td>
+                        <td><button type="button" class="btn btn-link p-0 text-start"
+                                    data-vendor-action="details" data-id="@vendedor.Id"
+                                    aria-label="Detalhes do vendedor @vendedor.NomeCompleto">@vendedor.NomeCompleto</button></td>
+                        <td>@vendedor.DocumentoTipo: @vendedor.DocumentoNumero</td>
+                        <td>@vendedor.Telefone</td>
+                        <td>@vendedor.Email</td>
+                        <td>@vendedor.Relacionamento</td>
+                        <td>@vendedor.Situacao</td>
+                        <td>
+                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
+                                    data-vendor-action="details" data-id="@vendedor.Id"
+                                    aria-label="Detalhes do vendedor @vendedor.NomeCompleto" title="Detalhes">
+                                <i class="fa-regular fa-window-maximize" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button det_4"
+                                    data-vendor-action="edit" data-id="@vendedor.Id"
+                                    data-nome="@vendedor.NomeCompleto" data-documento-tipo="@vendedor.DocumentoTipo"
+                                    data-documento-numero="@vendedor.DocumentoNumero" data-telefone="@vendedor.Telefone"
+                                    data-email="@vendedor.Email" data-relacionamento="@vendedor.Relacionamento"
+                                    aria-label="Editar vendedor @vendedor.NomeCompleto" title="Editar">
+                                <i class="fa-solid fa-pencil" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button"
+                                    data-vendor-action="photo" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
+                                    data-situacao="@vendedor.Situacao" aria-label="Gerenciar foto de @vendedor.NomeCompleto" title="Foto">
+                                <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button exc_5"
+                                    data-vendor-action="delete" data-id="@vendedor.Id" data-nome="@vendedor.NomeCompleto"
+                                    aria-label="Excluir vendedor @vendedor.NomeCompleto" title="Excluir">
+                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="vendedorAntiForgeryToken" hidden>@Html.AntiForgeryToken()</div>
+
+<div class="modal fade listagem-modal" id="ModalDetalhesVendedor" tabindex="-1" aria-labelledby="ModalDetalhesVendedorTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg vendedor-details-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalDetalhesVendedorTitulo"><i class="fa-regular fa-address-card" aria-hidden="true"></i>Detalhes do vendedor</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body" id="vendedorDetalhesConteudo" aria-live="polite"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade listagem-modal" id="ModalVendedor" tabindex="-1" aria-labelledby="ModalVendedorTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="vendedorForm" class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalVendedorTitulo"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Novo vendedor</span></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="Id" id="vendedorId" />
+                <div class="mb-3">
+                    <label class="form-label" for="vendedorNome">Nome completo</label>
+                    <input class="form-control" id="vendedorNome" name="NomeCompleto" maxlength="200" required />
+                </div>
+                <div class="row">
+                    <div class="col-sm-4 mb-3">
+                        <label class="form-label" for="vendedorDocumentoTipo">Tipo de documento</label>
+                        <input class="form-control" id="vendedorDocumentoTipo" name="DocumentoTipo" maxlength="100" required />
+                    </div>
+                    <div class="col-sm-8 mb-3">
+                        <label class="form-label" for="vendedorDocumentoNumero">Número do documento</label>
+                        <input class="form-control" id="vendedorDocumentoNumero" name="DocumentoNumero" maxlength="100" aria-describedby="vendedorDocumentoAjuda" required />
+                        <div class="form-text" id="vendedorDocumentoAjuda">CPF: 11 dígitos, com ou sem pontuação.</div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="vendedorTelefone">Telefone</label>
+                    <input class="form-control" id="vendedorTelefone" name="Telefone" type="tel" maxlength="50" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="vendedorEmail">E-mail</label>
+                    <input class="form-control" id="vendedorEmail" name="Email" type="email" maxlength="100" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="vendedorRelacionamento">Relacionamento</label>
+                    <select class="form-select" id="vendedorRelacionamento" name="Relacionamento" required>
+                        <option value="">Selecione</option>
+                        <option value="Contratado">Contratado</option>
+                        <option value="Externo">Externo</option>
+                    </select>
+                </div>
+                <div id="vendedorError" class="alert alert-danger d-none mb-0" role="alert">
+                    <span class="alert-message"></span>
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="vendedorSaveButton">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade listagem-modal" id="ModalExcluirVendedor" tabindex="-1" aria-labelledby="ModalExcluirVendedorTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalExcluirVendedorTitulo"><i class="fa-solid fa-trash" aria-hidden="true"></i>Excluir vendedor</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Excluir definitivamente <strong id="vendedorExcluirNome"></strong>?</p>
+                <p class="mb-0">Vendedores com vendas ou fotos vinculadas não podem ser excluídos.</p>
+                <div id="vendedorExcluirError" class="alert alert-danger d-none mt-3 mb-0" role="alert">
+                    <span class="alert-message"></span>
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="vendedorExcluirButton">Excluir definitivamente</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade listagem-modal" id="ModalFotoVendedor" tabindex="-1" aria-labelledby="ModalFotoVendedorTitulo" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="fotoVendedorForm" class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalFotoVendedorTitulo"><i class="fa-solid fa-camera" aria-hidden="true"></i>Foto do vendedor</h2>
+                <button type="button" class="btn-close foto-modal-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p id="fotoVendedorNome" class="fw-semibold text-center"></p>
+                <div id="fotoVendedorError" class="alert alert-danger d-none" role="alert">
+                    <span class="alert-message"></span>
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
+                <p id="fotoVendedorLoading" role="status">Carregando foto...</p>
+                <div id="fotoVendedorContent" class="d-none">
+                    <div class="text-center mb-3">
+                        <img id="fotoVendedorImagem" class="details-photo" src="@Url.Content("~/images/padrao.jpg")" alt="Imagem padrão do vendedor" />
+                        <p id="fotoVendedorPrevia" class="form-text d-none mb-0" role="status">Prévia da imagem selecionada. Ainda não foi salva.</p>
+                    </div>
+                    <p id="fotoVendedorInativo" class="d-none">Para adicionar ou trocar a foto, reative o vendedor.</p>
+                    <label class="form-label" for="fotoVendedorArquivo">Imagem</label>
+                    <input id="fotoVendedorArquivo" class="form-control" type="file" accept="image/png,image/jpeg" aria-describedby="fotoVendedorAjuda" />
+                    <div id="fotoVendedorAjuda" class="form-text">PNG ou JPEG, até 5 MiB.</div>
+                    <div id="fotoVendedorConfirmar" class="alert alert-warning mt-3 d-none">
+                        <p class="mb-2">Excluir a foto cadastrada deste vendedor? <span id="fotoVendedorPreviaExclusao" class="d-none">A imagem selecionada não será salva.</span></p>
+                        <button type="button" class="btn btn-danger btn-sm" id="fotoVendedorConfirmarExclusao">Sim, excluir</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="fotoVendedorCancelarExclusao">Cancelar</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary foto-modal-close" data-bs-dismiss="modal">Fechar</button>
+                <button type="button" class="btn btn-danger d-none" id="fotoVendedorExcluir">Excluir foto</button>
+                <button type="submit" class="btn btn-primary" id="fotoVendedorSalvar" disabled>Adicionar foto</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/script/datatable/datatables.min.js" asp-append-version="true"></script>
+    <script>
+        $(function () {
+            const table = $('#minhaTabela').DataTable({
+                responsive: true,
+                pageLength: 7,
+                lengthMenu: [[7, 15, 30, -1], [7, 15, 30, 'Todos']],
+                layout: {
+                    topStart: {
+                        buttons: [
+                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: ':not(:last-child)' } },
+                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: ':not(:last-child)' } },
+                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: ':not(:last-child)' } }
+                        ]
+                    }
+                },
+                columnDefs: [
+                    { targets: [0, 7], orderable: false },
+                    { targets: [0, 1, 2, 3, 4, 5], className: 'dt-left vendor-wrap' },
+                    { targets: [6, 7], className: 'dt-center vendor-compact' }
+                ],
+                order: [[1, 'asc']],
+                language: { url: '@Url.Content("~/script/datatable/pt-BR.json")' }
+            });
+
+            const form = document.getElementById('vendedorForm');
+            const vendorModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalVendedor'));
+            const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhesVendedor'));
+            let detailsRequestVersion = 0;
+            $('#ModalDetalhesVendedor').on('hidden.bs.modal', function () { detailsRequestVersion++; });
+            const deleteModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalExcluirVendedor'));
+            const photoModalElement = document.getElementById('ModalFotoVendedor');
+            const photoModal = bootstrap.Modal.getOrCreateInstance(photoModalElement);
+            const token = document.querySelector('#vendedorAntiForgeryToken input[name="__RequestVerificationToken"]').value;
+            let selectedId = '';
+            let noticeTimeout;
+            let photoVendedorId = '';
+            let photoId = null;
+            let photoActive = false;
+            let photoRequestVersion = 0;
+            let currentPhotoSrc = '@Url.Content("~/images/padrao.jpg")';
+            let currentPhotoAlt = 'Imagem padrão do vendedor';
+            let photoPreviewUrl = null;
+
+            function showNotice(message, type) {
+                clearTimeout(noticeTimeout);
+                const notice = $('#vendedorNotice').removeClass('d-none alert-success alert-warning').addClass('alert-' + type);
+                notice.find('.alert-message').text(message);
+                notice.find('[data-hide-alert]').toggleClass('d-none', type !== 'warning');
+                if (type === 'success') {
+                    noticeTimeout = setTimeout(function () {
+                        notice.addClass('d-none').find('.alert-message').text('');
+                    }, 5000);
+                }
+            }
+
+            function isValidCpf(value) {
+                value = value.trim();
+                if (!/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/.test(value)) {
+                    return false;
+                }
+
+                const cpf = value.replace(/[.-]/g, '');
+                if (/^(\d)\1{10}$/.test(cpf)) {
+                    return false;
+                }
+
+                for (let digit = 9; digit <= 10; digit++) {
+                    let sum = 0;
+                    for (let i = 0; i < digit; i++) {
+                        sum += Number(cpf[i]) * (digit + 1 - i);
+                    }
+                    const remainder = sum % 11;
+                    const expected = remainder < 2 ? 0 : 11 - remainder;
+                    if (Number(cpf[digit]) !== expected) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            function clearVendorError() {
+                $('#vendedorError').addClass('d-none').find('.alert-message').text('');
+                $(form).find('[aria-invalid="true"]').removeAttr('aria-invalid');
+            }
+
+            function showVendorError(input, message) {
+                clearVendorError();
+                input.setAttribute('aria-invalid', 'true');
+                $('#vendedorError').find('.alert-message').text(message).end().removeClass('d-none');
+                input.focus();
+            }
+
+            function refreshVendors() {
+                return $.get('@Url.Action("Listar", "VendedorApi")').then(function (vendedores) {
+                    if (!Array.isArray(vendedores)) {
+                        return $.Deferred().reject().promise();
+                    }
+                    table.clear().rows.add(vendedores.map(createVendorRow)).draw(false);
+                    table.columns.adjust().responsive.recalc();
+                });
+            }
+
+            function createVendorRow(vendedor) {
+                const row = document.createElement('tr');
+                [vendedor.id, vendedor.nomeCompleto, `${vendedor.documentoTipo}: ${vendedor.documentoNumero}`,
+                    vendedor.telefone, vendedor.email, vendedor.relacionamento, vendedor.situacao].forEach(function (value, index) {
+                    const cell = document.createElement('td');
+                    if (index === 1) {
+                        const link = document.createElement('button');
+                        link.type = 'button';
+                        link.className = 'btn btn-link p-0 text-start';
+                        link.dataset.vendorAction = 'details';
+                        link.dataset.id = String(vendedor.id);
+                        link.setAttribute('aria-label', `Detalhes do vendedor ${vendedor.nomeCompleto}`);
+                        link.textContent = value == null ? '' : String(value);
+                        cell.appendChild(link);
+                    } else {
+                        cell.textContent = value == null ? '' : String(value);
+                    }
+                    row.appendChild(cell);
+                });
+
+                const actions = document.createElement('td');
+                ['details', 'edit', 'photo', 'delete'].forEach(function (action) {
+                    const button = document.createElement('button');
+                    const title = action === 'details' ? 'Detalhes' : action === 'photo' ? 'Foto' : action === 'edit' ? 'Editar' : 'Excluir';
+                    button.type = 'button';
+                    button.className = 'btn btn-light btn-sm custom-button venda-action-button' +
+                        (action === 'edit' ? ' det_4' : action === 'delete' ? ' exc_5' : '');
+                    button.dataset.vendorAction = action;
+                    button.dataset.id = String(vendedor.id);
+                    button.dataset.nome = vendedor.nomeCompleto;
+                    if (action === 'photo') {
+                        button.dataset.situacao = vendedor.situacao;
+                    }
+                    if (action === 'edit') {
+                        button.dataset.documentoTipo = vendedor.documentoTipo;
+                        button.dataset.documentoNumero = vendedor.documentoNumero;
+                        button.dataset.telefone = vendedor.telefone;
+                        button.dataset.email = vendedor.email;
+                        button.dataset.relacionamento = vendedor.relacionamento;
+                    }
+                    button.title = title;
+                    button.setAttribute('aria-label', action === 'photo'
+                        ? `Gerenciar foto de ${vendedor.nomeCompleto}` : `${title} vendedor ${vendedor.nomeCompleto}`);
+                    const icon = document.createElement('i');
+                    icon.className = action === 'details' ? 'fa-regular fa-window-maximize' : action === 'photo' ? 'fa-solid fa-camera' : action === 'edit' ? 'fa-solid fa-pencil' : 'fa-solid fa-trash';
+                    icon.setAttribute('aria-hidden', 'true');
+                    button.appendChild(icon);
+                    actions.appendChild(button);
+                });
+                row.appendChild(actions);
+                return row;
+            }
+
+            table.on('click', 'button[data-vendor-action="details"]', function () {
+                const url = '@Url.Action("Details", "VendedorApi")' + '?id=' + encodeURIComponent(this.dataset.id);
+                const requestVersion = ++detailsRequestVersion;
+                $('#vendedorDetalhesConteudo').html('<p role="status">Carregando detalhes...</p>');
+                detailsModal.show();
+                $.get(url).done(function (response) {
+                    if (requestVersion === detailsRequestVersion) $('#vendedorDetalhesConteudo').html(response);
+                }).fail(function () {
+                    if (requestVersion === detailsRequestVersion) {
+                        $('#vendedorDetalhesConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes do vendedor. Tente novamente.</div>');
+                    }
+                });
+            });
+
+            function showPhotoError(message) {
+                $('#fotoVendedorError').find('.alert-message').text(message).end().removeClass('d-none');
+            }
+
+            function isValidPhotoFile(file) {
+                return file && ['image/png', 'image/jpeg'].includes(file.type) &&
+                    file.size > 0 && file.size <= 5 * 1024 * 1024;
+            }
+
+            function clearPhotoPreview() {
+                if (photoPreviewUrl) {
+                    URL.revokeObjectURL(photoPreviewUrl);
+                    photoPreviewUrl = null;
+                }
+                $('#fotoVendedorImagem').attr('src', currentPhotoSrc).attr('alt', currentPhotoAlt);
+                $('#fotoVendedorPrevia, #fotoVendedorPreviaExclusao').addClass('d-none');
+            }
+
+            function setPhotoBusy(busy) {
+                $('.foto-modal-close').prop('disabled', busy);
+                $('#fotoVendedorArquivo').prop('disabled', busy || !photoActive);
+                $('#fotoVendedorSalvar').prop('disabled', busy || !photoActive);
+                $('#fotoVendedorExcluir, #fotoVendedorConfirmarExclusao, #fotoVendedorCancelarExclusao').prop('disabled', busy);
+            }
+
+            table.on('click', 'button[data-vendor-action="photo"]', function () {
+                const data = this.dataset;
+                photoVendedorId = data.id;
+                photoId = null;
+                photoActive = String(data.situacao).trim().toLowerCase() === 'ativo';
+                const requestVersion = ++photoRequestVersion;
+                $('#fotoVendedorNome').text(data.nome);
+                $('#fotoVendedorError').addClass('d-none').find('.alert-message').text('');
+                $('#fotoVendedorContent, #fotoVendedorConfirmar, #fotoVendedorExcluir').addClass('d-none');
+                $('#fotoVendedorLoading').removeClass('d-none');
+                $('#fotoVendedorArquivo').val('');
+                clearPhotoPreview();
+                $('#fotoVendedorSalvar').prop('disabled', true);
+                photoModal.show();
+
+                if (!/^[1-9]\d*$/.test(photoVendedorId)) {
+                    $('#fotoVendedorLoading').addClass('d-none');
+                    showPhotoError('Não foi possível identificar o vendedor.');
+                    return;
+                }
+
+                $.get('@Url.Action("Foto", "VendedorApi")', { vendedorId: photoVendedorId })
+                    .done(function (result) {
+                        if (requestVersion !== photoRequestVersion) return;
+                        if (!result || typeof result !== 'object' ||
+                            !Object.prototype.hasOwnProperty.call(result, 'fotoId') ||
+                            (result.fotoId == null && result.imagem !== null) ||
+                            (result.fotoId != null &&
+                            (!Number.isSafeInteger(result.fotoId) || result.fotoId <= 0 ||
+                                typeof result.imagem !== 'string' || !/^data:image\/(png|jpeg);base64,/.test(result.imagem)))) {
+                            showPhotoError('A foto retornada pela API é inválida.');
+                            return;
+                        }
+                        photoId = result.fotoId;
+                        currentPhotoSrc = photoId == null ? '@Url.Content("~/images/padrao.jpg")' : result.imagem;
+                        currentPhotoAlt = photoId == null ? 'Imagem padrão do vendedor' : 'Foto do vendedor';
+                        $('#fotoVendedorImagem')
+                            .attr('src', currentPhotoSrc)
+                            .attr('alt', currentPhotoAlt);
+                        $('#fotoVendedorSalvar').text(photoId == null ? 'Adicionar foto' : 'Trocar foto');
+                        $('#fotoVendedorExcluir').toggleClass('d-none', photoId == null);
+                        $('#fotoVendedorInativo').toggleClass('d-none', photoActive);
+                        $('#fotoVendedorContent').removeClass('d-none');
+                        setPhotoBusy(false);
+                    })
+                    .fail(function (xhr) {
+                        if (requestVersion === photoRequestVersion) {
+                            showPhotoError(xhr.responseJSON?.message || 'Não foi possível carregar a foto.');
+                        }
+                    })
+                    .always(function () {
+                        if (requestVersion === photoRequestVersion) $('#fotoVendedorLoading').addClass('d-none');
+                    });
+            });
+
+            $(photoModalElement).on('hidden.bs.modal', function () {
+                photoRequestVersion++;
+                clearPhotoPreview();
+            });
+
+            $('#fotoVendedorArquivo').on('change', function () {
+                const file = this.files[0];
+                clearPhotoPreview();
+                $('#fotoVendedorError').addClass('d-none').find('.alert-message').text('');
+                if (!file) return;
+                if (!isValidPhotoFile(file)) {
+                    showPhotoError('Selecione uma imagem PNG ou JPEG de até 5 MiB.');
+                    return;
+                }
+                photoPreviewUrl = URL.createObjectURL(file);
+                $('#fotoVendedorImagem').attr('src', photoPreviewUrl).attr('alt', 'Prévia da imagem selecionada');
+                $('#fotoVendedorPrevia, #fotoVendedorPreviaExclusao').removeClass('d-none');
+            });
+
+            $('#fotoVendedorImagem').on('error', function () {
+                if (photoPreviewUrl && this.src === photoPreviewUrl) {
+                    clearPhotoPreview();
+                    $('#fotoVendedorArquivo').val('');
+                    showPhotoError('Não foi possível exibir a imagem. Selecione um arquivo PNG ou JPEG válido.');
+                }
+            });
+
+            $('#fotoVendedorForm').on('submit', function (event) {
+                event.preventDefault();
+                const file = document.getElementById('fotoVendedorArquivo').files[0];
+                if (!isValidPhotoFile(file)) {
+                    showPhotoError('Selecione uma imagem PNG ou JPEG de até 5 MiB.');
+                    return;
+                }
+                $('#fotoVendedorError').addClass('d-none');
+                const data = new FormData();
+                data.append('vendedorId', photoVendedorId);
+                if (photoId != null) data.append('fotoId', photoId);
+                data.append('file', file);
+                data.append('__RequestVerificationToken', token);
+                const replacing = photoId != null;
+                setPhotoBusy(true);
+                $.ajax({
+                    url: '@Url.Action("SalvarFoto", "VendedorApi")',
+                    method: 'POST',
+                    data: data,
+                    processData: false,
+                    contentType: false
+                }).done(function (result) {
+                    if (!result || typeof result !== 'object' || !result.message) {
+                        showPhotoError('Não foi possível confirmar a operação. Confira a foto antes de tentar novamente.');
+                        return;
+                    }
+                    photoModal.hide();
+                    showNotice(replacing ? 'Foto substituída com sucesso.' : 'Foto adicionada com sucesso.', 'success');
+                }).fail(function (xhr) {
+                    showPhotoError(xhr.responseJSON?.message || 'Não foi possível salvar a foto. Confira antes de tentar novamente.');
+                }).always(function () {
+                    setPhotoBusy(false);
+                });
+            });
+
+            $('#fotoVendedorExcluir').on('click', function () {
+                $('#fotoVendedorConfirmar').removeClass('d-none');
+            });
+            $('#fotoVendedorCancelarExclusao').on('click', function () {
+                $('#fotoVendedorConfirmar').addClass('d-none');
+            });
+            $('#fotoVendedorConfirmarExclusao').on('click', function () {
+                if (photoId == null) {
+                    showPhotoError('Não foi possível identificar a foto.');
+                    return;
+                }
+                $('#fotoVendedorError').addClass('d-none');
+                setPhotoBusy(true);
+                $.ajax({
+                    url: '@Url.Action("ExcluirFoto", "VendedorApi")',
+                    method: 'DELETE',
+                    data: { fotoId: photoId, __RequestVerificationToken: token }
+                }).done(function (result) {
+                    if (!result || typeof result !== 'object' || !result.message) {
+                        showPhotoError('Não foi possível confirmar a exclusão. Confira a foto antes de tentar novamente.');
+                        return;
+                    }
+                    photoModal.hide();
+                    showNotice('Foto excluída com sucesso.', 'success');
+                }).fail(function (xhr) {
+                    showPhotoError(xhr.responseJSON?.message || 'Não foi possível excluir a foto.');
+                }).always(function () {
+                    setPhotoBusy(false);
+                });
+            });
+
+            $('#novoVendedorButton').on('click', function () {
+                form.reset();
+                $('#vendedorId').val('');
+                $('#ModalVendedorTitulo span').text('Novo vendedor');
+                $('#ModalVendedorTitulo i').removeClass('fa-pencil').addClass('fa-plus');
+                clearVendorError();
+                vendorModal.show();
+            });
+
+            $(form).on('input change', 'input', clearVendorError);
+
+            table.on('click', 'button[data-vendor-action="edit"]', function () {
+                const data = this.dataset;
+                $('#vendedorId').val(data.id);
+                $('#vendedorNome').val(data.nome);
+                $('#vendedorDocumentoTipo').val(data.documentoTipo);
+                $('#vendedorDocumentoNumero').val(data.documentoNumero);
+                $('#vendedorTelefone').val(data.telefone);
+                $('#vendedorEmail').val(data.email);
+                $('#vendedorRelacionamento').val(data.relacionamento);
+                $('#ModalVendedorTitulo span').text('Editar vendedor');
+                $('#ModalVendedorTitulo i').removeClass('fa-plus').addClass('fa-pencil');
+                clearVendorError();
+                vendorModal.show();
+            });
+
+            $('#vendedorForm').on('submit', function (event) {
+                event.preventDefault();
+                if (!form.checkValidity()) {
+                    form.reportValidity();
+                    return;
+                }
+
+                const requiredFields = [
+                    ['vendedorNome', 'Informe o nome completo.'],
+                    ['vendedorDocumentoTipo', 'Informe o tipo de documento.'],
+                    ['vendedorDocumentoNumero', 'Informe o número do documento.'],
+                    ['vendedorTelefone', 'Informe o telefone.'],
+                    ['vendedorEmail', 'Informe o e-mail.'],
+                    ['vendedorRelacionamento', 'Informe o relacionamento.']
+                ];
+                for (const [id, message] of requiredFields) {
+                    const input = document.getElementById(id);
+                    if (!input.value.trim()) {
+                        showVendorError(input, message);
+                        return;
+                    }
+                }
+
+                const documentType = document.getElementById('vendedorDocumentoTipo').value.trim();
+                const documentNumber = document.getElementById('vendedorDocumentoNumero');
+                if (documentType.toUpperCase() === 'CPF' && !isValidCpf(documentNumber.value)) {
+                    showVendorError(documentNumber, 'CPF inválido. Informe 11 dígitos ou use o formato 000.000.000-00.');
+                    return;
+                }
+
+                clearVendorError();
+                const data = $(form).serializeArray();
+                data.push({ name: '__RequestVerificationToken', value: token });
+                const editing = Boolean($('#vendedorId').val());
+                const saveButton = $('#vendedorSaveButton').prop('disabled', true);
+                $.ajax({
+                    url: editing ? '@Url.Action("Editar", "VendedorApi")' : '@Url.Action("Criar", "VendedorApi")',
+                    method: editing ? 'PUT' : 'POST',
+                    data: data
+                }).done(function (result) {
+                    if (!result || typeof result !== 'object' || !result.message) {
+                        $('#vendedorError').find('.alert-message').text('Não foi possível confirmar a operação. Confira a lista antes de tentar novamente.').end().removeClass('d-none');
+                        return;
+                    }
+                    vendorModal.hide();
+                    refreshVendors().done(function () {
+                        showNotice('Vendedor salvo com sucesso.', 'success');
+                    }).fail(function () {
+                        showNotice('Vendedor salvo, mas a lista não pôde ser atualizada. Recarregue a página.', 'warning');
+                    });
+                }).fail(function (xhr) {
+                    $('#vendedorError').find('.alert-message').text(xhr.responseJSON?.message || 'Não foi possível salvar o vendedor. Confira a lista antes de tentar novamente.').end().removeClass('d-none');
+                }).always(function () {
+                    saveButton.prop('disabled', false);
+                });
+            });
+
+            table.on('click', 'button[data-vendor-action="delete"]', function () {
+                selectedId = this.dataset.id;
+                $('#vendedorExcluirNome').text(this.dataset.nome);
+                $('#vendedorExcluirError').addClass('d-none').find('.alert-message').text('');
+                deleteModal.show();
+            });
+
+            $('#vendedorExcluirButton').on('click', function () {
+                if (!/^[1-9]\d*$/.test(selectedId)) {
+                    $('#vendedorExcluirError').find('.alert-message').text('Não foi possível identificar o vendedor selecionado.').end().removeClass('d-none');
+                    return;
+                }
+                const button = $(this).prop('disabled', true);
+                $.ajax({
+                    url: '@Url.Action("Excluir", "VendedorApi")',
+                    method: 'DELETE',
+                    data: { id: selectedId, __RequestVerificationToken: token }
+                }).done(function (result) {
+                    if (!result || typeof result !== 'object' || !result.message) {
+                        $('#vendedorExcluirError').find('.alert-message').text('Não foi possível confirmar a exclusão. Confira a lista antes de tentar novamente.').end().removeClass('d-none');
+                        return;
+                    }
+                    deleteModal.hide();
+                    refreshVendors().done(function () {
+                        showNotice('Vendedor excluído definitivamente.', 'success');
+                    }).fail(function () {
+                        showNotice('Vendedor excluído, mas a lista não pôde ser atualizada. Recarregue a página.', 'warning');
+                    });
+                }).fail(function (xhr) {
+                    $('#vendedorExcluirError').find('.alert-message').text(xhr.responseJSON?.message || 'Não foi possível excluir o vendedor. Confira a lista antes de tentar novamente.').end().removeClass('d-none');
+                }).always(function () {
+                    button.prop('disabled', false);
+                });
+            });
+        });
+    </script>
+}

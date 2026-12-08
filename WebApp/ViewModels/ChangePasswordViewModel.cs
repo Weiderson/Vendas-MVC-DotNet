@@ -4,20 +4,23 @@ namespace WebApp.ViewModels
 {
     public class ChangePasswordViewModel
     {
-        [Required(ErrorMessage = "Email is required.")]
-        [EmailAddress]
-        public string Email { get; set; }
+        [Required]
+        public string Code { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Password is required.")]
-        [StringLength(40, MinimumLength = 8, ErrorMessage = "The {0} must be at {2} and at max {1} characters long.")]
-        [DataType(DataType.Password)]
-        [Display(Name = "New Password")]
-        [Compare("ConfirmNewPassword", ErrorMessage = "Password does not match.")]
-        public string NewPassword { get; set; }
+        [Required(ErrorMessage = "Informe seu e-mail.")]
+        [EmailAddress(ErrorMessage = "Informe um endereço de e-mail válido.")]
+        public string Email { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Confirm Password is required.")]
+        [Required(ErrorMessage = "Informe a nova senha.")]
+        [StringLength(40, MinimumLength = 8, ErrorMessage = "A senha deve ter entre {2} e {1} caracteres.")]
         [DataType(DataType.Password)]
-        [Display(Name = "Confirm New Password")]
-        public string ConfirmNewPassword { get; set; }
+        [Display(Name = "Nova senha")]
+        [Compare("ConfirmNewPassword", ErrorMessage = "As senhas não coincidem.")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirme a nova senha.")]
+        [DataType(DataType.Password)]
+        [Display(Name = "Confirmar nova senha")]
+        public string ConfirmNewPassword { get; set; } = string.Empty;
     }
 }

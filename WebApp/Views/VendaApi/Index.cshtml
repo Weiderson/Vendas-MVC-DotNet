@@ -1,182 +1,465 @@
-﻿@model IEnumerable<WebApp.ViewModels.VendaVM>
+@model IEnumerable<WebApp.ViewModels.VendaVM>
 @using System.Globalization
-@using System.Collections
 
-@{  
-    ViewBag.Title = "Lista de Vendas";
+@{
+    ViewData["Title"] = "API de Gestão de Vendas";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/datatable/datatables.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/datatable.css" asp-append-version="true" />
 }
 
 <div class="site-container">
-    <div id="" class="alert alert-light alert-dismissible fade show alert2" role="alert">
-        <i class="fa-solid fa-bell ifa"></i>&nbsp;&nbsp;
-        <span class="textdot">API VENDA</span> está conectada diretamente á API.
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>   
-    <br />
-    <div class="card">
-        <table id="minhaTabela" class="row-border cell-border compact stripe1 responsive table text-center">
+    <div class="alert alert-light alert-dismissible fade show connection-status" role="status">
+        <span class="connection-status-content">
+            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
+            <span><span class="textdot">API VENDA</span> consulta os dados pela API.</span>
+        </span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
+    </div>
+
+    <div id="vendaNotice" class="alert d-none mt-4" role="status">
+        <span class="alert-message"></span>
+        <button type="button" class="btn-close d-none" data-hide-alert aria-label="Fechar aviso"></button>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header d-flex align-items-center justify-content-between gap-3">
+            <h1 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Vendas</h1>
+            <button type="button"
+                    id="novaVendaButton"
+                    class="btn btn-primary btn-add-record btn-sm">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                Nova venda
+            </button>
+        </div>
+        <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-start sales-table">
+            <caption class="visually-hidden">Vendas registradas na API, com valor, vendedor e data de inclusão</caption>
             <thead>
-                <tr>            
-                    <th>@Html.DisplayName("ID")</th>
-                    <th>@Html.DisplayNameFor(model => model.Descricao)</th>
-                    <th>@Html.DisplayNameFor(model => model.ValorCurrency)</th>
-                    <th>@Html.DisplayNameFor(model => model.VendedorNome)</th>
-                    <th>@Html.DisplayNameFor(model => model.DtInclusaoStr)</th>
+                <tr>
+                    <th scope="col">@Html.DisplayName("ID")</th>
+                    <th scope="col">@Html.DisplayNameFor(model => model.Descricao)</th>
+                    <th scope="col">@Html.DisplayNameFor(model => model.ValorCurrency)</th>
+                    <th scope="col">@Html.DisplayNameFor(model => model.VendedorNome)</th>
+                    <th scope="col">@Html.DisplayNameFor(model => model.DtInclusaoStr)</th>
+                    <th scope="col">Ações</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var item in Model)
                 {
-                    <tr class="tr1">
-                    <td id="idcliente">@Html.DisplayFor(modelItem => item.Id)</td>
-                    <td class="alileft">@Html.DisplayFor(modelItem => item.Descricao)</td>
-                    <td>@Html.DisplayFor(modelItem => item.ValorCurrency)</td>
-                    <td>@Html.DisplayFor(modelItem => item.VendedorNome)</td>
-                    <td>@Html.DisplayFor(modelItem => item.DtInclusaoStr)</td>
+                    <tr>
+                        <td>@Html.DisplayFor(modelItem => item.Id)</td>
+                        <td>@Html.DisplayFor(modelItem => item.Descricao)</td>
+                        <td data-order="@item.Valor.ToString(CultureInfo.InvariantCulture)">
+                            @Html.DisplayFor(modelItem => item.ValorCurrency)
+                        </td>
+                        <td>@Html.DisplayFor(modelItem => item.VendedorNome)</td>
+                        <td data-order="@item.DtInclusao.ToString("yyyy-MM-dd")">
+                            @Html.DisplayFor(modelItem => item.DtInclusaoStr)
+                        </td>
+                        <td>
+                            <button type="button"
+                                    class="btn btn-light btn-sm custom-button venda-action-button det_4"
+                                    data-sale-action="edit"
+                                    data-sale-id="@item.Id"
+                                    data-vendedor-id="@item.VendedorId"
+                                    data-descricao="@item.Descricao"
+                                    data-valor="@item.Valor.ToString(CultureInfo.InvariantCulture)"
+                                    data-data="@item.DtInclusao.ToString("yyyy-MM-dd")"
+                                    aria-label="Editar venda @item.Id"
+                                    title="Editar">
+                                <i class="fa-solid fa-pencil" aria-hidden="true"></i>
+                            </button>
+                            <button type="button"
+                                    class="btn btn-light btn-sm custom-button venda-action-button exc_5"
+                                    data-sale-action="delete"
+                                    data-sale-id="@item.Id"
+                                    data-descricao="@item.Descricao"
+                                    aria-label="Excluir venda @item.Id"
+                                    title="Excluir">
+                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                            </button>
+                        </td>
                     </tr>
                 }
             </tbody>
-            <tfoot>
-            </tfoot>
         </table>
     </div>
-    <div class="catalog"></div>
-    <div class="modal fade card card2" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header"></div>
-                <div class="modal-body" id="DivConteudo"></div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-
-    <div class="modal fade card card2" tabindex="-1" id="ModalCorfimaExclusao" aria-labelledby="ConfirmarExclusao" aria-hidden="true">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3 class="modal-title">Apagar registro</h3>
-                </div>
-                <div class="modal-body">
-                    <p>Confirma a exclusao permanente do registro?</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Não</button>
-                    <button type="button" class="btn btn-light" id="confirm-delete-ok">Sim</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
 </div>
 
-@section scripts {
+<div id="vendaAntiForgeryToken" hidden>
+    @Html.AntiForgeryToken()
+</div>
+
+<div class="modal fade listagem-modal" id="ModalVenda" tabindex="-1" aria-labelledby="ModalVendaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalVendaTitulo"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Nova venda</span></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="vendaId" />
+                <div id="vendaError" class="alert alert-danger d-none mb-3" role="alert" tabindex="-1">
+                    <span class="alert-message"></span>
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
+                <div class="mb-3">
+                    <label for="vendaVendedor" class="form-label">Vendedor</label>
+                    <select id="vendaVendedor" class="form-select">
+                        <option value="">Selecione o vendedor</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="vendaDescricao" class="form-label">Descrição</label>
+                    <input id="vendaDescricao" type="text" class="form-control" maxlength="200" />
+                </div>
+                <div class="mb-3">
+                    <label for="vendaValor" class="form-label">Valor</label>
+                    <div class="input-group">
+                        <span class="input-group-text">R$</span>
+                        <input id="vendaValor" type="number" min="0.01" step="0.01" class="form-control" inputmode="decimal" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="vendaData" class="form-label">Data da venda</label>
+                    <input id="vendaData" type="date" class="form-control" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="vendaSaveButton">Salvar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade listagem-modal" id="ModalExcluirVenda" tabindex="-1" aria-labelledby="ModalExcluirVendaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalExcluirVendaTitulo"><i class="fa-solid fa-trash" aria-hidden="true"></i>Excluir venda</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0">
+                    Confirmar exclusão da venda
+                    <strong id="vendaExcluirDescricao"></strong>?
+                </p>
+                <div id="vendaExcluirError" class="alert alert-danger d-none mt-3 mb-0" role="alert" tabindex="-1">
+                    <span class="alert-message"></span>
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="vendaExcluirButton">Excluir</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/script/datatable/datatables.min.js" asp-append-version="true"></script>
     <script>
-        let idrow = 0;
-        let url;
-        let local = 'Desenv';
-        let app = 'Site5';
-        let action = 'Index';
-
-            if (local == 'Producao') {
-                url = '/' + app + '/VendaAPI';
-                urlscripts = app;
-            }
-            else if (local == 'Desenv') {
-                url = '/VendaAPI';
-            }
-    
-        $(document).ready(function () {            
-            $.ajax({
-                type: 'GET',
-                url: url + '/' + action,
-                cache: true,
-                success: function (d) {
-                    var table = $('#minhaTabela').dataTable({
-                        responsive: true,
-                        processing: true,
-                        serverSide: false,
-                        paging: true,
-                        info: true,
-                        searching: true,                      
-                        cache: true,
-                        data: d.data,
-                        select: true,
-
-                        pagingType: 'simple_numbers',
-                        stripeClasses: [],       
-                        
-                        lengthMenu: [
-                            [7 ,15, 30, -1],
-                            [7, 15, 30, 'Todos'],
-                        ],                        
-
-                        lengthChange: true,
-
+        $(function () {
+            const table = $('#minhaTabela').DataTable({
+                responsive: true,
+                paging: true,
+                info: true,
+                searching: true,
+                pageLength: 7,
+                lengthMenu: [
+                    [7, 15, 30, -1],
+                    [7, 15, 30, 'Todos']
+                ],
+                layout: {
+                    topStart: {
                         buttons: [
-                            { extend: 'excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel"></i>' },
-                            { extend: 'pdf', className: 'btn btn-primary',  text: '<i class="fa-regular fa-file-pdf"></i>' },
-                            { extend: 'print', className: 'btn btn-primary', text: '<i class="fa-solid fa-print"></i>' }
-                        ],
-            
-                        aoColumnDefs: [
-                            { "orderable": false, "targets": [0] },
-                            { "orderable": true, "targets": [1, 2, 3, 4] },
-                            { "visible": true, "targets": [ 0, 1, 2, 3, 4] },                           
-                            { "className": "dt-left", "targets": [0, 1] },
-                            { "className": "dt-center", "targets": [2, 3, 4] }                              
-                        ],                                              
-
-                        columns: [
-                              { "data": "Id", "class": "minhaTabelaCelula" },
-                              { "data": "Desccricao", "class": "minhaTabelaCelula" },
-                              { "data": "Valor", "class": "minhaTabelaCelula" },
-                              { "data": "VendedorNome", "class": "minhaTabelaCelula" },
-                              { "data": "DtInclusao", "class": "minhaTabelaCelula" },
-                             
-                        ],
-
-                        language: {
-                            url: '//cdn.datatables.net/plug-ins/2.1.8/i18n/pt-BR.json'
-                        },
-                             drawCallback: function (settings) {
-          console.log('drawCallback');
-          $('[data-toggle="tooltip"]').tooltip();
-        }
-                    });
-
-                    table.on('click', 'button', function (e) {
-                    
-
-                    });
+                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>' },
+                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>' },
+                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>' }
+                        ]
+                    }
                 },
-                failure: function (err) {
-                }
-            });          
-
-            
-            $('#minhaTabela').on('click', 'tr', function () {
-                                                var spanValue = $(this).find('td:eq(5) span:first').text();
-                                                console.log(spanValue);
-            });            
-            
-
-      });      
-
-        function fDelete(idrow) {
-            $.post('@Url.Action("DeleteApi", "VendaAPI")', { id: idrow }, function(response) {
-                    window.location.href = '@Url.Action("index", "VendaAPI")';
-            })
-            .fail(function(jqxhr, textStatus, errorThrown) {
-                var isUserAuthorized = @User.Identity.IsAuthenticated.ToString().ToLower();
-                if (!isUserAuthorized) {
-                       window.location.href = '@Url.Action("login", "Account")';
+                columnDefs: [
+                    { targets: [0, 5], orderable: false },
+                    { targets: 0, className: 'dt-left sale-compact sale-id' },
+                    { targets: 1, className: 'dt-left sale-wrap' },
+                    { targets: 2, className: 'dt-left sale-compact sale-value' },
+                    { targets: 3, className: 'dt-left sale-wrap sale-seller' },
+                    { targets: 4, className: 'dt-left sale-compact' },
+                    { targets: 5, className: 'dt-center sale-compact' },
+                    { targets: 2, data: { _: '2.display', sort: '2.@@data-order', type: '2.@@data-order' } },
+                    { targets: 4, data: { _: '4.display', sort: '4.@@data-order', type: '4.@@data-order' } }
+                ],
+                order: [[4, 'desc']],
+                language: {
+                    url: '@Url.Content("~/script/datatable/pt-BR.json")'
                 }
             });
-        };       
 
+            const saleModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalVenda'));
+            const deleteModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalExcluirVenda'));
+            const antiForgeryToken = document.querySelector(
+                '#vendaAntiForgeryToken input[name="__RequestVerificationToken"]').value;
+            let selectedSaleId = null;
+            let noticeTimeout;
+
+            function showNotice(message, type) {
+                clearTimeout(noticeTimeout);
+                const notice = $('#vendaNotice').removeClass('d-none alert-success alert-warning').addClass('alert-' + type);
+                notice.attr('role', type === 'warning' ? 'alert' : 'status');
+                notice.find('.alert-message').text(message);
+                notice.find('[data-hide-alert]').toggleClass('d-none', type !== 'warning');
+                if (type === 'success') {
+                    noticeTimeout = setTimeout(function () {
+                        notice.addClass('d-none').find('.alert-message').text('');
+                    }, 5000);
+                }
+            }
+
+            function showModalError(selector, message) {
+                const error = $(selector);
+                error.find('.alert-message').text(message);
+                error.removeClass('d-none');
+                if (error.is(':visible')) {
+                    error.trigger('focus');
+                }
+            }
+
+            function todayLocal() {
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = String(today.getMonth() + 1).padStart(2, '0');
+                const day = String(today.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+
+            function loadSellers(selectedId) {
+                const select = $('#vendaVendedor');
+                select.empty().append($('<option>', {
+                    value: '',
+                    text: 'Selecione o vendedor'
+                }));
+                return $.get('@Url.Action("VendedoresAtivos", "VendaApi")')
+                    .then(function (vendedores) {
+                        if (!Array.isArray(vendedores)) {
+                            return $.Deferred().reject().promise();
+                        }
+                        vendedores.forEach(function (vendedor) {
+                            select.append($('<option>', {
+                                value: String(vendedor.id),
+                                text: vendedor.nomeCompleto
+                            }));
+                        });
+                        if (selectedId) {
+                            select.val(String(selectedId));
+                            if (!select.val()) {
+                                $('#vendaSaveButton').prop('disabled', true);
+                                showModalError('#vendaError', 'Não é possível editar uma venda de vendedor inativo ou indisponível.');
+                            }
+                        }
+                    });
+            }
+
+            function openCreateModal() {
+                $('#vendaSaveButton').prop('disabled', false);
+                $('#ModalVendaTitulo span').text('Nova venda');
+                $('#ModalVendaTitulo i').removeClass('fa-pencil').addClass('fa-plus');
+                $('#vendaId').val('');
+                $('#vendaDescricao').val('');
+                $('#vendaValor').val('');
+                const today = todayLocal();
+                $('#vendaData').attr('max', today).val(today);
+                $('#vendaError').addClass('d-none').find('.alert-message').text('');
+                loadSellers().fail(function () {
+                    showModalError('#vendaError', 'Não foi possível carregar os vendedores. Tente novamente.');
+                }).always(function () {
+                    saleModal.show();
+                });
+            }
+
+            $('#novaVendaButton').on('click', openCreateModal);
+
+            table.on('click', 'button[data-sale-action="edit"]', function () {
+                const button = $(this);
+                $('#vendaSaveButton').prop('disabled', false);
+                $('#ModalVendaTitulo span').text('Editar venda');
+                $('#ModalVendaTitulo i').removeClass('fa-plus').addClass('fa-pencil');
+                $('#vendaId').val(button.data('sale-id'));
+                $('#vendaDescricao').val(button.data('descricao'));
+                $('#vendaValor').val(button.data('valor'));
+                $('#vendaData').attr('max', todayLocal()).val(button.data('data'));
+                $('#vendaError').addClass('d-none').find('.alert-message').text('');
+                loadSellers(button.data('vendedor-id')).fail(function () {
+                    showModalError('#vendaError', 'Não foi possível carregar os vendedores. Tente novamente.');
+                }).always(function () {
+                    saleModal.show();
+                });
+            });
+
+            $('#vendaSaveButton').on('click', function () {
+                const saveButton = $(this);
+                const vendaId = $('#vendaId').val();
+                const vendedorId = Number($('#vendaVendedor').val());
+                const valor = Number($('#vendaValor').val());
+                const descricao = $('#vendaDescricao').val().trim();
+                const dataVenda = $('#vendaData').val();
+
+                if (!Number.isSafeInteger(vendedorId) || vendedorId <= 0) {
+                    showModalError('#vendaError', 'Selecione um vendedor.');
+                    return;
+                }
+                if (!descricao) {
+                    showModalError('#vendaError', 'Informe a descrição da venda.');
+                    return;
+                }
+                if (!Number.isFinite(valor) || valor < 0.01 ||
+                    !Number.isSafeInteger(Math.round(valor * 100)) ||
+                    !document.getElementById('vendaValor').validity.valid) {
+                    showModalError('#vendaError', 'Informe um valor válido de pelo menos R$ 0,01, com até duas casas decimais.');
+                    return;
+                }
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(dataVenda)) {
+                    showModalError('#vendaError', 'Informe uma data de venda válida.');
+                    return;
+                }
+                const today = todayLocal();
+                $('#vendaData').attr('max', today);
+                if (dataVenda > today) {
+                    showModalError('#vendaError', 'A data da venda não pode ser futura.');
+                    return;
+                }
+
+                const payload = {
+                    Id: vendaId ? Number(vendaId) : null,
+                    VendedorId: vendedorId,
+                    Descricao: descricao,
+                    Valor: valor,
+                    DtInclusao: `${dataVenda}T12:00:00`,
+                    __RequestVerificationToken: antiForgeryToken
+                };
+                const isEdit = Boolean(vendaId);
+
+                saveButton.prop('disabled', true);
+                $.ajax({
+                    url: isEdit
+                        ? '@Url.Action("UpdateSale", "VendaApi")'
+                        : '@Url.Action("CreateSale", "VendaApi")',
+                    method: isEdit ? 'PUT' : 'POST',
+                    data: payload
+                }).done(function (vendas) {
+                    if (refreshSaleRows(vendas)) {
+                        showNotice(isEdit ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.', 'success');
+                    }
+                    saleModal.hide();
+                }).fail(function (xhr) {
+                    const message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : 'Não foi possível salvar a venda.';
+                    showModalError('#vendaError', message);
+                }).always(function () {
+                    saveButton.prop('disabled', false);
+                });
+            });
+
+            table.on('click', 'button[data-sale-action="delete"]', function () {
+                const button = $(this);
+                selectedSaleId = Number(button.data('sale-id'));
+                $('#vendaExcluirDescricao').text(button.data('descricao'));
+                $('#vendaExcluirError').addClass('d-none').find('.alert-message').text('');
+                deleteModal.show();
+            });
+
+            $('#vendaExcluirButton').on('click', function () {
+                if (!Number.isSafeInteger(selectedSaleId) || selectedSaleId <= 0) {
+                    showModalError('#vendaExcluirError', 'Não foi possível identificar a venda selecionada.');
+                    return;
+                }
+                const deleteButton = $(this);
+                deleteButton.prop('disabled', true);
+                $.ajax({
+                    url: '@Url.Action("DeleteSale", "VendaApi")',
+                    method: 'DELETE',
+                    data: {
+                        id: selectedSaleId,
+                        __RequestVerificationToken: antiForgeryToken
+                    }
+                }).done(function (vendas) {
+                    if (refreshSaleRows(vendas)) {
+                        showNotice('Venda excluída com sucesso.', 'success');
+                    }
+                    deleteModal.hide();
+                }).fail(function (xhr) {
+                    const message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : 'Não foi possível excluir a venda.';
+                    showModalError('#vendaExcluirError', message);
+                }).always(function () {
+                    deleteButton.prop('disabled', false);
+                });
+            });
+
+            function refreshSaleRows(vendas) {
+                if (!Array.isArray(vendas)) {
+                    console.error('Resposta inválida ao atualizar a lista de vendas.', vendas);
+                    showNotice('A operação foi concluída, mas a lista não pôde ser atualizada. Recarregue a página.', 'warning');
+                    return false;
+                }
+
+                const rows = vendas.map(createSaleRow);
+                table.clear().rows.add(rows).draw(false);
+                table.columns.adjust().responsive.recalc();
+                return true;
+            }
+
+            function createSaleRow(venda) {
+                const row = document.createElement('tr');
+                const date = venda.dtInclusao.slice(0, 10);
+
+                function addTextCell(value) {
+                    const cell = document.createElement('td');
+                    cell.textContent = String(value);
+                    row.appendChild(cell);
+                    return cell;
+                }
+
+                addTextCell(venda.id);
+                addTextCell(venda.descricao);
+                addTextCell(venda.valorCurrency).dataset.order = String(venda.valor);
+                addTextCell(venda.vendedorNome);
+                addTextCell(venda.dtInclusaoStr).dataset.order = date;
+
+                const actions = document.createElement('td');
+                function addAction(action, title, icon) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'btn btn-light btn-sm custom-button venda-action-button ' +
+                        (action === 'delete' ? 'exc_5' : 'det_4');
+                    button.dataset.saleAction = action;
+                    button.dataset.saleId = String(venda.id);
+                    button.dataset.descricao = venda.descricao;
+                    button.title = title;
+                    button.setAttribute('aria-label', `${title} venda ${venda.id}`);
+                    const iconElement = document.createElement('i');
+                    iconElement.className = `fa-solid ${icon}`;
+                    iconElement.setAttribute('aria-hidden', 'true');
+                    button.appendChild(iconElement);
+                    actions.appendChild(button);
+                    return button;
+                }
+
+                const editButton = addAction('edit', 'Editar', 'fa-pencil');
+                editButton.dataset.vendedorId = String(venda.vendedorId);
+                editButton.dataset.valor = String(venda.valor);
+                editButton.dataset.data = date;
+                addAction('delete', 'Excluir', 'fa-trash');
+                row.appendChild(actions);
+                return row;
+            }
+        });
     </script>
 }

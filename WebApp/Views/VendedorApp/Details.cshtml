@@ -1,120 +1,75 @@
-﻿@model WebApp.Models.Vendedor
+@using System.Globalization
+@model WebApp.ViewModels.DetalhesVendasVendedorViewModel
 
 @{
-    ViewBag.Title = "Detalhe do registro";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var vendedor = Model.Vendedor;
+    var media = Model.Vendas.Count > 0 ? vendedor.ValorTotal / Model.Vendas.Count : 0m;
 }
 
-<div>
-    <h4 class="element_center"> @Html.DisplayFor(model => model.NomeCompleto)</h4>
-    <hr />
-    <dl class="dl-horizontal">
-        
-        <div class="element_center">
-            <dd>
-            
-                @if (ViewBag.Base64String != null)
-                {
-                    <img class="" alt="" src="@ViewBag.Base64String" style="height:200px;width:215px;" />
-                }
-                else
-                {
-                    <img class="" src="~/images/padrao.jpg" style="height:220px;width:220px;" />
-                }           
-             </dd>
-        </div>
-        
-    </dl">
-        <hr />
-    <dl class="dl-horizontal">
-
-            <div class="element_center">
-       
-        <dt>
-            @Html.DisplayNameFor(model => model.Id)
-        </dt>
-        <dd>
-            @Html.DisplayFor(model => model.Id)
-        </dd>
-
-        <dt>
-            @Html.DisplayNameFor(model => model.DocumentoTipo)
-        </dt>
-        <dd>
-            @Html.DisplayFor(model => model.DocumentoTipo)
-        </dd>
-
-        <dt>
-            @Html.DisplayNameFor(model => model.DocumentoNumero)
-        </dt>
-        <dd>
-            @Html.DisplayFor(model => model.DocumentoNumero)
-        </dd>
-
-        <dt>
-            @Html.DisplayNameFor(model => model.Telefone)
-        </dt>
-        <dd>
-            @Html.DisplayFor(model => model.Telefone)
-        </dd>
-
-
-        <dt>
-            @Html.DisplayNameFor(model => model.Email)
-        </dt>
-        <dd>
-            @Html.DisplayFor(model => model.Email)
-        </dd>
-
-        <dt>
-            @Html.DisplayNameFor(model => model.Relacionamento)
-        </dt>
-        <dd>
-            @Html.DisplayFor(model => model.Relacionamento)
-        </dd>
-
-        <dt>
-                    @Html.DisplayNameFor(model => model.ValorTotal)
-        </dt>
-        <dd>
-                    @Html.DisplayFor(model => model.ValorTotal)
-        </dd>
-
-        <dt>
-            @Html.DisplayNameFor(model => model.DtInclusao)
-        </dt>
-        <dd>
-            @Html.DisplayFor(model => model.DtInclusao)
-        </dd>
-
-        <dt>
-            @Html.DisplayNameFor(model => model.DtExclusao)
-        </dt>
-
-        @if (!Model.DtExclusao.HasValue)
+<div class="vendedor-details">
+    <div class="vendedor-details-profile">
+        @if (ViewBag.Base64String is string foto)
         {
-            <dd>
-                @Html.Raw("-")
-            </dd>
+            <img class="details-photo" alt="Foto de @vendedor.NomeCompleto" src="@foto" />
         }
         else
         {
-            <dd>
-                @Html.DisplayFor(model => model.DtExclusao)
-            </dd>
+            <img class="details-photo" alt="Imagem padrão do vendedor" src="~/images/padrao.jpg" />
         }
-
-        <dt>
-            @Html.DisplayNameFor(model => model.Situacao)
-        </dt>
-        <dd>
-            @Html.DisplayFor(model => model.Situacao)
-        </dd>
-
-    </dl>
-</div>
-
-    <div class="row gy-2 gx-3 align-items-center">
-        <div class="col-auto">
-            <input id="botaoVoltar" type="button" value="Voltar" class="btn btn-primary btn-dark" onclick="location.href='@Url.Action("Index3", "Contatos")'" />
+        <div class="vendedor-details-identity">
+            <h3 class="mb-2">@vendedor.NomeCompleto</h3>
+            <div>Ano selecionado: <strong>@Model.Ano</strong></div>
+            <span class="badge text-bg-light border"><i class="fa-solid fa-circle @(vendedor.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase) ? "situation-active" : "situation-inactive")" aria-hidden="true"></i> @vendedor.Situacao</span>
         </div>
     </div>
+    <h4 class="details-section-heading">Resumo de vendas</h4>
+    <dl class="details-list sales-details-list">
+        <div class="details-field details-field-total"><dt>Total vendido</dt><dd>@vendedor.ValorTotalCurrency</dd></div>
+        <div class="details-field"><dt>Quantidade de vendas</dt><dd>@Model.Vendas.Count</dd></div>
+        <div class="details-field"><dt>Valor médio por venda</dt><dd>@media.ToString("C", cultura)</dd></div>
+        @if (Model.ProjecaoAnual <= 0)
+        {
+            <div class="details-field"><dt>Meta individual</dt><dd>Meta não definida</dd></div>
+        }
+        else
+        {
+            <div class="details-field"><dt>Meta individual</dt><dd>@vendedor.MetaIndividualCurrency</dd></div>
+            @if (vendedor.MetaIndividual > 0)
+            {
+                <div class="details-field"><dt>Progresso</dt><dd>@vendedor.Perc</dd></div>
+                @if (vendedor.ValorTotal >= vendedor.MetaIndividual)
+                {
+                    <div class="details-field"><dt>Acima da meta</dt><dd>@((vendedor.ValorTotal - vendedor.MetaIndividual).ToString("C0", cultura))</dd></div>
+                }
+                else
+                {
+                    <div class="details-field"><dt>Falta para a meta</dt><dd>@((vendedor.MetaIndividual - vendedor.ValorTotal).ToString("C0", cultura))</dd></div>
+                }
+            }
+            else
+            {
+                <div class="details-field"><dt>Progresso</dt><dd>Não calculável</dd></div>
+            }
+        }
+    </dl>
+    <h4 class="details-section-heading mt-4">Vendas de @Model.Ano</h4>
+    @if (Model.Vendas.Count == 0)
+    {
+        <p class="mb-0">Nenhuma venda registrada neste ano.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Valor</th></tr></thead>
+                <tbody>
+                @foreach (var venda in Model.Vendas)
+                {
+                    <tr><td>@venda.DtInclusao.ToString("dd/MM/yyyy", cultura)</td><td>@venda.Descricao</td><td>@venda.Valor.ToString("C", cultura)</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

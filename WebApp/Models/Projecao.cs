@@ -9,7 +9,7 @@ namespace WebApp.Domain.Model
         [Key]
         public long? Id { get; set; }
 
-        public string Ano { get; set; }
+        public string Ano { get; set; } = string.Empty;
 
         public Int64 Valor { get; set; } = 0;
 

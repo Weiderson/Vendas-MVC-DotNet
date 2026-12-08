@@ -234,6 +234,8 @@ ClientBin/
 ~$*
 *~
 *.dbmdl
+WebApi/WebApi.db*
+WebApp/WebAppUsers.db*
 *.dbproj.schemaview
 *.jfm
 *.pfx
