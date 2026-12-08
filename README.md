@@ -17,6 +17,12 @@ A captura mostra o painel após o login, com dados fictícios. Para experimentar
 - **Gerenciar metas.** Cadastre e acompanhe as metas anuais.
 - **Controlar o acesso.** O perfil **Consulta** pode visualizar os dados. Administradores podem alterar registros e gerenciar perfis.
 
+## Pré-release para testes
+
+O ZIP para Windows inclui a aplicação e a API. Instale o **ASP.NET Core Runtime 10**, extraia o pacote e siga o **LEIA-ME.md**. O **Iniciar.cmd** prepara automaticamente as chaves e os bancos SQLite na primeira execução.
+
+[Baixar o ZIP para Windows](https://github.com/Weiderson/WebApp-WebApi-Vendas/releases/download/candidato-2026-12-08/Vendas-MVC-DotNet-candidato-2026-12-08.zip) · [Ver a pré-release e as notas](https://github.com/Weiderson/WebApp-WebApi-Vendas/releases/tag/candidato-2026-12-08)
+
 ## Executar localmente
 
 Use o **SDK .NET 10** e o **PowerShell no Windows**. A configuração de desenvolvimento usa **SQLite**. Os endereços HTTP deste guia são para desenvolvimento local. Fora desse ambiente, use HTTPS na comunicação entre o WebApp e a API.
