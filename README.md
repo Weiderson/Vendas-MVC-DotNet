@@ -4,6 +4,8 @@
 
 Acompanhe as vendas do ano, compare o realizado com a meta e consulte o desempenho de cada vendedor. Administradores também podem gerenciar vendas, vendedores, fotos, metas e perfis de acesso.
 
+A versão atual do MVC inclui a interface revisada e uma demonstração sem login. [Conheça a interface atualizada](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/mvc-interface-atualizada)
+
 ## Visão geral
 
 ![Painel de projeção do MVC com dados fictícios, progresso da meta e resultados por vendedor](docs/images/painel-projecao.png)
