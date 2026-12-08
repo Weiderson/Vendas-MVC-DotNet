@@ -1,0 +1,240 @@
+@using System.Globalization
+@model IReadOnlyList<WebApp.Services.MetaApiItem>
+
+@{
+    ViewData["Title"] = "API de Gestão de Projeções";
+    var anoSelecionado = ViewData["AnoSelecionado"] as int?;
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/datatable/datatables.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/datatable.css" asp-append-version="true" />
+}
+
+<div class="site-container">
+    <div class="alert alert-light alert-dismissible fade show connection-status" role="status">
+        <span class="connection-status-content">
+            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
+            <span><span class="textdot">API PROJEÇÃO</span> consulta os dados pela API.</span>
+        </span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
+    </div>
+    <div id="projecaoNotice" class="alert d-none mt-4" role="status">
+        <span class="alert-message"></span>
+        <button type="button" class="btn-close d-none" data-hide-alert aria-label="Fechar aviso"></button>
+    </div>
+    <div class="card mt-3">
+        <div class="card-header d-flex align-items-center justify-content-between gap-3">
+            <h1 class="h5 fw-normal mb-0 page-section-title">API de Gestão de Projeções</h1>
+            <button type="button" id="novaProjecao" class="btn btn-primary btn-add-record btn-sm">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Nova meta
+            </button>
+        </div>
+        <table id="projecoesTabela" class="row-border cell-border compact stripe responsive table text-start">
+            <caption class="visually-hidden">Metas anuais cadastradas na API</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Ano</th>
+                    <th scope="col">Meta anual</th>
+                    <th scope="col">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var meta in Model)
+                {
+                    <tr>
+                        <td>@meta.Ano</td>
+                        <td data-order="@meta.Valor">@meta.Valor.ToString("C0", cultura)</td>
+                        <td>
+                            <button type="button" class="btn btn-light btn-sm custom-button venda-action-button det_4"
+                                    data-action="editar" data-ano="@meta.Ano" data-valor="@meta.Valor"
+                                    aria-label="Editar meta de @meta.Ano" title="Editar">
+                                <i class="fa-solid fa-pencil" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="projecaoToken" hidden>@Html.AntiForgeryToken()</div>
+<div class="modal fade listagem-modal" id="ModalProjecao" tabindex="-1" aria-labelledby="ModalProjecaoTitulo" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="projecaoForm" class="modal-content" novalidate>
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ModalProjecaoTitulo"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Nova meta anual</span></h2>
+                <button type="button" class="btn-close projecao-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="projecaoAno">Ano</label>
+                    <input id="projecaoAno" class="form-control" type="number" min="1000" max="9998" step="1" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="projecaoValor">Meta anual</label>
+                    <div class="input-group">
+                        <span class="input-group-text">R$</span>
+                        <input id="projecaoValor" class="form-control" type="number" min="1" max="2147483647" step="1" required />
+                    </div>
+                </div>
+                <div id="projecaoError" class="alert alert-danger d-none mb-0" role="alert">
+                    <span class="alert-message"></span>
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary projecao-close" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="salvarProjecao">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/script/datatable/datatables.min.js" asp-append-version="true"></script>
+    <script>
+        $(function () {
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalProjecao'));
+            const token = document.querySelector('#projecaoToken input[name="__RequestVerificationToken"]').value;
+            const selectedYear = @(User.IsInRole("Administrador") ? anoSelecionado?.ToString(CultureInfo.InvariantCulture) ?? "null" : "null");
+            let editing = false;
+            let noticeTimeout;
+
+            function openForm(ano, valor, isEditing) {
+                editing = isEditing;
+                document.getElementById('projecaoForm').reset();
+                $('#projecaoAno').val(ano || '').prop('readOnly', isEditing);
+                $('#projecaoValor').val(isEditing ? valor : '');
+                $('#ModalProjecaoTitulo span').text(isEditing ? 'Alterar meta anual' : 'Nova meta anual');
+                $('#ModalProjecaoTitulo i').toggleClass('fa-plus', !isEditing).toggleClass('fa-pencil', isEditing);
+                $('#projecaoError').addClass('d-none').find('.alert-message').text('');
+                $('#projecaoForm [aria-invalid]').removeAttr('aria-invalid');
+                modal.show();
+            }
+
+            const table = $('#projecoesTabela').DataTable({
+                responsive: true,
+                pageLength: 7,
+                lengthMenu: [[7, 15, 30, -1], [7, 15, 30, 'Todos']],
+                layout: {
+                    topStart: {
+                        buttons: [
+                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: ':not(:last-child)' } },
+                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: ':not(:last-child)' } },
+                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: ':not(:last-child)' } }
+                        ]
+                    }
+                },
+                columnDefs: [
+                    { targets: [0, 1], className: 'dt-left' },
+                    { targets: 2, orderable: false, className: 'dt-center projection-actions', width: '5rem' }
+                ],
+                order: [[0, 'desc']],
+                language: { url: '@Url.Content("~/script/datatable/pt-BR.json")' },
+                initComplete: function () {
+                    if (selectedYear == null) return;
+                    const button = this.api().rows().nodes().toArray()
+                        .map(row => row.querySelector('[data-action="editar"]'))
+                        .find(item => Number(item.dataset.ano) === selectedYear);
+                    openForm(selectedYear, button ? button.dataset.valor : '', Boolean(button));
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('ano');
+                    window.history.replaceState({}, '', url);
+                }
+            });
+
+            function showNotice(message, type) {
+                clearTimeout(noticeTimeout);
+                const notice = $('#projecaoNotice').removeClass('d-none alert-success alert-warning').addClass('alert-' + type);
+                notice.find('.alert-message').text(message);
+                notice.find('[data-hide-alert]').toggleClass('d-none', type !== 'warning');
+                if (type === 'success') {
+                    noticeTimeout = setTimeout(function () { notice.addClass('d-none'); }, 5000);
+                }
+            }
+
+            function createRow(meta) {
+                const row = document.createElement('tr');
+                const year = document.createElement('td');
+                year.textContent = String(meta.ano);
+                const value = document.createElement('td');
+                value.dataset.order = String(meta.valor);
+                value.textContent = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(meta.valor);
+                const actions = document.createElement('td');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-light btn-sm custom-button venda-action-button det_4';
+                button.dataset.action = 'editar';
+                button.dataset.ano = String(meta.ano);
+                button.dataset.valor = String(meta.valor);
+                button.title = 'Editar';
+                button.setAttribute('aria-label', 'Editar meta de ' + meta.ano);
+                const icon = document.createElement('i');
+                icon.className = 'fa-solid fa-pencil';
+                icon.setAttribute('aria-hidden', 'true');
+                button.appendChild(icon);
+                actions.appendChild(button);
+                row.append(year, value, actions);
+                return row;
+            }
+
+            $('#novaProjecao').on('click', function () { openForm('', '', false); });
+            table.on('click', '[data-action="editar"]', function () {
+                openForm(this.dataset.ano, this.dataset.valor, true);
+            });
+            $('#projecaoForm').on('input', 'input', function () {
+                $('#projecaoError').addClass('d-none');
+                $(this).removeAttr('aria-invalid');
+            });
+            $('#projecaoForm').on('submit', function (event) {
+                event.preventDefault();
+                const ano = Number($('#projecaoAno').val());
+                const valor = Number($('#projecaoValor').val());
+                const invalidYear = !Number.isInteger(ano) || ano < 1000 || ano > 9998;
+                const invalidValue = !Number.isSafeInteger(valor) || valor <= 0 || valor > 2147483647;
+                if (invalidYear || invalidValue) {
+                    const input = $(invalidYear ? '#projecaoAno' : '#projecaoValor');
+                    input.attr('aria-invalid', 'true').trigger('focus');
+                    $('#projecaoError').find('.alert-message')
+                        .text(invalidYear ? 'Informe um ano válido com quatro algarismos.' : 'Informe uma meta inteira entre 1 e 2.147.483.647.')
+                        .end().removeClass('d-none');
+                    return;
+                }
+                $('#projecaoError').addClass('d-none');
+                $('#salvarProjecao, .projecao-close').prop('disabled', true);
+                $.ajax({
+                    url: editing ? '@Url.Action("Editar", "ProjecaoApi")' : '@Url.Action("Criar", "ProjecaoApi")',
+                    method: editing ? 'PUT' : 'POST',
+                    data: { ano: ano, valor: valor, __RequestVerificationToken: token }
+                }).done(function (result) {
+                    if (!result || typeof result !== 'object' || !result.message) {
+                        $('#projecaoError').find('.alert-message').text('Não foi possível confirmar a gravação. Confira a meta antes de tentar novamente.').end().removeClass('d-none');
+                        return;
+                    }
+                    modal.hide();
+                    $.get('@Url.Action("Listar", "ProjecaoApi")').done(function (metas) {
+                        if (!Array.isArray(metas) || !metas.every(meta =>
+                            Number.isInteger(meta.ano) && Number.isSafeInteger(meta.valor))) {
+                            showNotice('Meta salva, mas não foi possível atualizar a lista. Recarregue a página.', 'warning');
+                            return;
+                        }
+                        table.clear().rows.add(metas.map(createRow)).draw(false);
+                        table.columns.adjust().responsive.recalc();
+                        showNotice(result.message, 'success');
+                    }).fail(function () {
+                        showNotice('Meta salva, mas não foi possível atualizar a lista. Recarregue a página.', 'warning');
+                    });
+                }).fail(function (xhr) {
+                    $('#projecaoError').find('.alert-message')
+                        .text(xhr.responseJSON?.message || 'Não foi possível confirmar a gravação. Confira a meta antes de tentar novamente.')
+                        .end().removeClass('d-none');
+                }).always(function () {
+                    $('#salvarProjecao, .projecao-close').prop('disabled', false);
+                });
+            });
+        });
+    </script>
+}

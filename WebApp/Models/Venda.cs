@@ -9,7 +9,7 @@ namespace WebApp.Model
         [Key]
         public long? Id { get; set; }
 
-        public string Descricao { get; set; }
+        public string Descricao { get; set; } = string.Empty;
 
         public DateTime DtInclusao { get; set; }
 

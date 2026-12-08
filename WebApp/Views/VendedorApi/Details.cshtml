@@ -1,0 +1,30 @@
+@model WebApp.ViewModels.VendedorVM
+
+<div class="vendedor-details">
+    <div class="vendedor-details-profile">
+        @if (ViewBag.Base64String is string foto)
+        {
+            <img class="details-photo" alt="Foto de @Model.NomeCompleto" src="@foto" />
+        }
+        else
+        {
+            <img class="details-photo" alt="Imagem padrão do vendedor" src="~/images/padrao.jpg" />
+        }
+        <div class="vendedor-details-identity">
+            <h3 class="mb-2">@Model.NomeCompleto</h3>
+            <div class="details-status-label">Situação</div>
+            <span class="badge text-bg-light border"><i class="fa-solid fa-circle @(Model.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase) ? "situation-active" : "situation-inactive")" aria-hidden="true"></i> @Model.Situacao</span>
+        </div>
+    </div>
+    <h4 class="details-section-heading">Dados do vendedor</h4>
+    <dl class="details-list">
+        <div class="details-field"><dt>Identificador</dt><dd>@Model.Id</dd></div>
+        <div class="details-field"><dt>Tipo do documento</dt><dd>@Model.DocumentoTipo</dd></div>
+        <div class="details-field"><dt>Número do documento</dt><dd>@Model.DocumentoNumero</dd></div>
+        <div class="details-field"><dt>Telefone</dt><dd>@Model.Telefone</dd></div>
+        <div class="details-field"><dt>E-mail</dt><dd>@Model.Email</dd></div>
+        <div class="details-field"><dt>Relacionamento</dt><dd>@Model.Relacionamento</dd></div>
+        <div class="details-field"><dt>Data de inclusão</dt><dd>@(Model.DtInclusao?.ToString("dd/MM/yyyy") ?? "-")</dd></div>
+        <div class="details-field"><dt>Data de exclusão</dt><dd>@(Model.DtExclusao?.ToString("dd/MM/yyyy") ?? "-")</dd></div>
+    </dl>
+</div>

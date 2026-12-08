@@ -1,16 +1,17 @@
 ﻿using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Swashbuckle.AspNetCore.Annotations;
+using Microsoft.Data.Sqlite;
 using WebApi.Domain.Model;
 using WebApi.infrastructure;
 
 namespace WebApi.Controllers.v2
 {
+    [Authorize]
     [ApiController]
     [Route("api/v{version:apiVersion}/vendedor")]
     [ApiVersion("2.0")]
-    [SwaggerResponse(200, "OK", typeof(Vendedor))]
     public class VendedorController : ControllerBase
     {
         private readonly Context _db;
@@ -23,81 +24,75 @@ namespace WebApi.Controllers.v2
         }
 
         [HttpGet]
+        [ProducesResponseType(typeof(IEnumerable<Vendedor>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Get()
         {
-            try
-            {
-                _logger.Log(LogLevel.Information, "Buscando registros.");
+            _logger.LogInformation("Buscando vendedores ativos.");
 
-                var _clientes = await _db.Vendedores.Where(c => c.DtExclusao == null).ToListAsync();
+            var vendedores = await _db.Vendedores
+                .Where(v => v.Situacao == "Ativo")
+                .ToListAsync();
 
-                if (!_clientes.Any())
-                    return NotFound("Lista de vendedores nula ou vazia.");
-
-                return Ok(_clientes);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registros.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            _logger.LogInformation("Retornando {QuantidadeVendedores} vendedores.", vendedores.Count);
+            return Ok(vendedores);
         }
 
 
         [HttpGet]
         [Route("{id}")]
+        [ProducesResponseType(typeof(Vendedor), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Get(long id)
         {
-            try
-            {
-                _logger.Log(LogLevel.Information, "Buscando registro.");
-                var _cliente = await _db.Vendedores.FirstOrDefaultAsync(f => f.Id == id);
+            _logger.LogInformation("Buscando vendedor {VendedorId}.", id);
+            var vendedor = await _db.Vendedores.FirstOrDefaultAsync(v => v.Id == id);
 
-                if (_cliente == null)
-                    return BadRequest("Vendedor não pode ser nulo.");
+            if (vendedor == null)
+                return NotFound("Vendedor inexistente.");
 
-                _logger.Log(LogLevel.Information, "Registro retornado.");
-
-                return Ok(_cliente);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao buscar registro.");
-                return StatusCode(500, "Erro interno do servidor.");
-            }
+            _logger.LogInformation("Vendedor {VendedorId} retornado.", id);
+            return Ok(vendedor);
         }
 
 
         [HttpDelete]
+        [Authorize(Roles = "Administrador")]
         [Route("{id}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Delete(long id)
         {
+            _logger.LogInformation("Excluindo fisicamente o vendedor {VendedorId}.", id);
+
+            var vendedor = await _db.Vendedores.FindAsync(id);
+
+            if (vendedor == null)
+                return NotFound("Vendedor inexistente.");
+
+            var quantidadeVendas = await _db.Vendas
+                .Where(v => v.VendedorId == id)
+                .CountAsync();
+
+            if (quantidadeVendas > 0)
+                return Conflict("O vendedor possui vendas e não pode ser excluído fisicamente.");
+
+            if (await _db.Fotos.AnyAsync(foto => foto.VendedorId == id))
+                return Conflict("O vendedor possui fotos e não pode ser excluído fisicamente.");
+
+            _db.Vendedores.Entry(vendedor).State = EntityState.Deleted;
             try
             {
-                _logger.LogInformation("Excluindo registro - físico.");
-
-                var _cliente = await _db.Vendedores.FindAsync(id);
-
-                if (_cliente == null)
-                    return BadRequest("Vendedor não pode ser nulo.");
-
-                var _vendas = await _db.Vendas.Where(a => a.VendedorId == id).CountAsync();
-
-                if (_vendas > 0)
-                    return BadRequest("Vendedor possui vendas.");
-
-                _db.Vendedores.Entry(_cliente).State = EntityState.Deleted;
                 await _db.SaveChangesAsync();
-
-                    _logger.LogInformation("Registro excluído - físico.");
-               
-                return Ok();
             }
-            catch (Exception ex)
+            catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 or 1811 })
             {
-                _logger.LogError(ex, "Erro ao buscar registro.");
-                return StatusCode(500, "Erro interno do servidor.");
+                _logger.LogWarning(ex, "Vendedor {VendedorId} recebeu registros durante a exclusão.", id);
+                return Conflict("O vendedor possui vendas ou fotos e não pode ser excluído fisicamente.");
             }
+
+            _logger.LogInformation("Vendedor {VendedorId} excluído fisicamente.", id);
+            return Ok();
         }
 
 

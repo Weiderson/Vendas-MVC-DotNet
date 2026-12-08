@@ -1,31 +1,80 @@
 ﻿@using System.Globalization
-@using System.Collections
+@using System.Text.Json
 @model IEnumerable<WebApp.ViewModels.VendedorVM>
 
 @{  
-    ViewBag.Title = "Projeção de vendas por vendedor";
-    
-    var projecao = ViewData["projecao"];    
-    var totalvenda = ViewData["totalvenda"];    
-    int qtdvendedores = (int)ViewData["qtdvendedores"];
+    ViewData["Title"] = "Projeção de vendas por vendedor";
 
-    var listamelhoresvendedores = Model.OrderByDescending(o => o.ValorTotal).Take(5).ToList();  
+    long projecao = Convert.ToInt64(
+        ViewData["projecao"]
+        ?? throw new InvalidOperationException("O valor da projeção não foi informado."));
+    string totalvenda = ViewData["totalvenda"] as string
+        ?? throw new InvalidOperationException("O total de vendas não foi informado.");
+    decimal totalvendaNumerico = Convert.ToDecimal(
+        ViewData["totalvendaNumerico"]
+        ?? throw new InvalidOperationException("O total numérico de vendas não foi informado."));
+    int qtdvendedores = Convert.ToInt32(
+        ViewData["qtdvendedores"]
+        ?? throw new InvalidOperationException("A quantidade de vendedores não foi informada."));
+    int qtdvendedoresPlanejada = ViewData["qtdvendedoresPlanejada"] is null
+        ? qtdvendedores
+        : Convert.ToInt32(ViewData["qtdvendedoresPlanejada"]);
+    decimal vendasInativosAno = ViewData["vendasInativosAno"] is null
+        ? 0m
+        : Convert.ToDecimal(ViewData["vendasInativosAno"]);
+    string vendasInativosAnoCurrency = vendasInativosAno.ToString("C0", new CultureInfo("pt-BR", false));
+    bool incluirInativos = (bool)(ViewData["IncluirInativos"] ?? false);
 
-    int projecaoindividual = qtdvendedores > 0 ? (int)projecao / qtdvendedores : 0;
+    var listamelhoresvendedores = Model
+        .Where(v => v.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(o => o.ValorTotal)
+        .Take(5)
+        .ToList();
 
-    int totalvendacurrency = 0;
-    if (totalvenda != null && int.TryParse(totalvenda.ToString(), NumberStyles.Currency, CultureInfo.CreateSpecificCulture("pt-BR").NumberFormat, out var tvendacurrency))
-    {
-        totalvendacurrency = tvendacurrency;
-    }    
+    long projecaoindividual = Convert.ToInt64(
+        ViewData["projecaoIndividual"]
+        ?? throw new InvalidOperationException("A meta individual não foi informada."));
+    long projecaoIndividualOriginal = ViewData["projecaoIndividualOriginal"] is null
+        ? projecaoindividual
+        : Convert.ToInt64(ViewData["projecaoIndividualOriginal"]);
+    int anoAtual = DateTime.UtcNow.Year;
+    int anoSelecionado = Convert.ToInt32(ViewData["anoSelecionado"] ?? anoAtual);
+    IReadOnlyList<int> anosComVendas = ViewData["anosComVendas"] as IReadOnlyList<int>
+        ?? Array.Empty<int>();
+    decimal percentualMeta = projecao > 0 ? totalvendaNumerico / projecao : 0;
+    decimal valorRestante = projecao > totalvendaNumerico ? projecao - totalvendaNumerico : 0;
+    string valorRestanteCurrency = valorRestante.ToString("C0", new CultureInfo("pt-BR", false));
+    double larguraProgresso = percentualMeta >= 1
+        ? 100
+        : Math.Max(0, Math.Round((double)percentualMeta * 100, 1));
+
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/datatable/datatables.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/datatable.css" asp-append-version="true" />
 }
 
 <div class="site-container">
 
-    <div id="" class="alert alert-light alert-dismissible fade show alert2" role="alert">
-        <i class="fa-solid fa-bell ifa"></i>&nbsp;&nbsp;
-        <span class="textdot">PROJEÇÃO</span> está conectada diretamente ao banco de dados.
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <div class="alert alert-light alert-dismissible fade show connection-status projection-status" role="status">
+        <span class="connection-status-content">
+            <i class="fa-solid fa-bell ifa" aria-hidden="true"></i>
+            <span><span class="textdot">PROJEÇÃO</span> consulta os dados diretamente no banco.</span>
+        </span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
+    </div>
+
+    <div class="dashboard-year-filter">
+        <label for="anoVendas">Ano das vendas</label>
+        <select id="anoVendas" class="form-select dashboard-year-select">
+            @foreach (var anoVenda in anosComVendas)
+            {
+                <option value="@anoVenda" selected="@(anoVenda == anoSelecionado)">
+                    @anoVenda
+                </option>
+            }
+        </select>
     </div>
 
     <div class="row">        
@@ -33,99 +82,165 @@
         <div class="col-md-4 mb-4">
             <div class="card">
                 
-                <div class="card-header cardchat bg-opacity-10 text-white">
-                    <i class="bi bi-cash-coin cardchat"></i> Total Venda Anual
+                <div class="card-header cardchat bg-opacity-10 text-center">
+                    <i class="fa-solid fa-coins" aria-hidden="true"></i>
+                    <span id="tituloVendasAno">Vendas realizadas em @anoSelecionado</span>
                 </div>
                 
-                <div class="card-body">   
-
-                    <h3 class="font-venda">@totalvenda</h3>
+                <div class="card-body dashboard-summary">
+                    <div class="dashboard-summary-value">
+                        <h3 id="totalVendasAtivas" class="font-venda mb-0">@totalvenda</h3>
+                        <span id="resumoMetaAnual" class="dashboard-meta-summary">
+                            @(projecao > 0 ? $"{percentualMeta.ToString("P1", new CultureInfo("pt-BR", false))} da meta anual" : "Meta anual não definida")
+                        </span>
+                    </div>
                     <hr>
-                    <h5>Melhores Desempenhos:</h5>                   
-
-                    @foreach (var item in listamelhoresvendedores.Select((value, i) => new { i, value }))
+                    <h5 class="text-start">Melhores desempenhos:</h5>
+                    <div id="melhoresDesempenhos">
+                    @foreach (var item in listamelhoresvendedores
+                        .Where(v => v.ValorTotal > 0)
+                        .Take(3)
+                        .Select((value, index) => new { index, value }))
                     {
-                        var value = item.value;
-                        var index = item.i;
-                        
-                         if (index == 0 && Convert.ToDecimal(value.ValorTotal) > 0)
-                        {
-                            <p>1° @value.NomeCompleto : <span class="font-venda">@value.ValorTotalCurrency</span></p>
-                        }
-                        if (index == 1 && Convert.ToDecimal(value.ValorTotal) > 0)
-                        {
-                            <p>2° @value.NomeCompleto : <span class="font-venda">@value.ValorTotalCurrency</span></p>
-                        }
-                        if (index == 2 && Convert.ToDecimal(value.ValorTotal) > 0)
-                        {
-                            <p>3° @value.NomeCompleto : <span class="font-venda">@value.ValorTotalCurrency</span></p>
-                        }
-                        if (index == 3 && Convert.ToDecimal(value.ValorTotal) > 0)
-                        {
-                            <p>4° @value.NomeCompleto : <span class="font-venda">@value.ValorTotalCurrency</span></p>
-                        }
-                    }              
-                    <hr>
+                        decimal percentualIndividual = projecaoindividual > 0
+                            ? item.value.ValorTotal / projecaoindividual
+                            : 0;
+                        <p class="dashboard-ranking-row">
+                            <span class="dashboard-ranking-name">
+                                @(item.index + 1)°
+                                <button type="button" class="btn btn-link p-0 text-start"
+                                        data-table-action="details" data-vendedor-id="@item.value.Id"
+                                        aria-label="Detalhes do progresso de vendas de @item.value.NomeCompleto">@item.value.NomeCompleto</button>
+                            </span>
+                            <span class="dashboard-ranking-value">
+                                <span class="font-venda">@item.value.ValorTotalCurrency</span>
+                                <span class="dashboard-ranking-percent">
+                                    @percentualIndividual.ToString("P0", new CultureInfo("pt-BR", false))
+                                </span>
+                            </span>
+                        </p>
+                    }
+                    </div>
                 </div>
             </div>
         </div>
         <!-- Card 2 -->
         <div class="col-md-4 mb-4">
             <div class="card">
-                <div class="card-header cardchat text-white">
-                    <i class="bi bi-bar-chart-line-fill"></i> Análise de dados
+                <div class="card-header cardchat text-center">
+                    <i class="fa-solid fa-chart-bar" aria-hidden="true"></i> Progresso da meta
                 </div>
-                <div class="card-body">
-                    <canvas id="statusChart" width="400" height="300"></canvas>
+                <div class="card-body dashboard-progress">
+                    <div class="dashboard-progress-values">
+                        <span>Realizado</span>
+                        <strong id="percentualMetaAnual">@(projecao > 0 ? percentualMeta.ToString("P1", new CultureInfo("pt-BR", false)) : "—")</strong>
+                    </div>
+                    <div class="dashboard-progress-track"
+                         role="progressbar"
+                         aria-label="Progresso da meta anual"
+                         aria-valuemin="0"
+                         aria-valuemax="100"
+                         aria-valuenow="@larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)"
+                         aria-valuetext="@(projecao > 0 ? percentualMeta.ToString("P1", new CultureInfo("pt-BR", false)) : "Meta anual não definida")">
+                        <div id="barraMetaAnual"
+                             class="dashboard-progress-fill @(percentualMeta >= 1 ? "dashboard-progress-complete" : "")"
+                             style="width: @larguraProgresso.ToString("0.0", CultureInfo.InvariantCulture)%"></div>
+                    </div>
+                    <div class="dashboard-progress-legend">
+                        <span id="vendasRealizadasProgress">@totalvenda</span>
+                        <span id="metaAnualProgress">@(projecao > 0 ? projecao.ToString("C0", new CultureInfo("pt-BR", false)) : "Não definida")</span>
+                    </div>
+                    <p id="valorRestanteMeta" class="dashboard-progress-remaining">
+                        <span id="valorRestanteMetaTexto">@(projecao <= 0
+                            ? "Meta anual não definida."
+                            : valorRestante > 0 ? $"Faltam {valorRestanteCurrency} para atingir a meta" : "Meta anual atingida")</span>
+                        <a id="cadastrarMetaAnual" href="@Url.Action("Index", "ProjecaoApi", new { ano = anoSelecionado })"
+                           class="anewcolor" hidden="@(projecao > 0)">Definir meta</a>
+                    </p>
                 </div>
             </div>
         </div>        
         <!-- Card 3 -->
         <div class="col-md-4 mb-4">
-            <div class="card">
-                <div class="card-header cardchat text-white">
-                    <i class="bi bi-megaphone-fill cardchat"></i> Variáveis
+            <div class="card text-end">
+                <div class="card-header cardchat text-center">
+                    <i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Metas e premissas
                 </div>
-                <div class="card-body">
-                    <h5>Projeção</h5>
-                    <p><span class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecao))</span></p>
-                    <h5>Projeção Individual</h5>
-                    <p><span class="font-projecao">@Html.Raw(@String.Format("{0:c}", projecaoindividual))</span></p>
+                <div class="card-body dashboard-targets">
+                    <div class="dashboard-target-item">
+                        <span>Meta anual</span>
+                        <a id="metaAnualEdit"
+                                class="dashboard-target-edit"
+                                href="@Url.Action("Index", "ProjecaoApi", new { ano = anoSelecionado })"
+                                title="Gerenciar meta na API PROJEÇÃO"
+                                aria-label="Gerenciar meta anual na API PROJEÇÃO">
+                            <strong id="metaAnual" class="font-projecao">@(projecao > 0 ? projecao.ToString("C0", new CultureInfo("pt-BR", false)) : "Não definida")</strong>
+                            <i class="fa-solid fa-pencil" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                    <div class="dashboard-target-item">
+                        <span>Meta por vendedor ativo</span>
+                        <strong id="projecaoIndividual" class="font-projecao">@projecaoindividual.ToString("C", new CultureInfo("pt-BR", false))</strong>
+                    </div>
+                    <div class="dashboard-target-item">
+                        <span>Meta individual original</span>
+                        <strong id="metaIndividualOriginal" class="font-projecao">@Html.Raw(string.Format(new CultureInfo("pt-BR", false), "{0:c0}", projecaoIndividualOriginal))</strong>
+                    </div>
                     <hr>
-                    <p class="var2">¹ Projeção: Previsão para vendas totais.</p>
-                    <p class="var2">² Projeção Individual: Previsão para vendas por vendedor.</p>
+                    <p class="dashboard-target-detail">
+                        <strong id="quantidadeVendedoresAtivos">@qtdvendedores</strong>
+                        vendedores ativos usados no cálculo
+                    </p>
+                    <p class="dashboard-target-detail">
+                        <strong id="quantidadeVendedoresPlanejada">@qtdvendedoresPlanejada</strong>
+                        vendedores planejados no início do ano
+                    </p>
+                    <p class="var2">
+                        Vendas no ano de vendedores inativos: <strong id="vendasInativosAno">@vendasInativosAnoCurrency</strong>
+                    </p>
+                    <p class="var2">
+                        A meta vigente é o saldo da meta anual, descontadas as vendas dos inativos,
+                        dividido pelos vendedores ativos.
+                    </p>
                 </div>
             </div>
         </div>   
     </div>
     <br />
     <div class="card">
-        <table id="minhaTabela" class="row-border cell-border compact stripe1 responsive table text-center">
+        <div class="card-header">
+            <h2 class="h5 fw-normal mb-0 page-section-title">Progresso de Vendas por Vendedor</h2>
+        </div>
+        <form id="inactiveSellerFilter" method="get" action="@Url.Action("Index", "VendedorApp")"
+              class="inactive-seller-filter">
+            <input type="hidden" name="ano" id="anoFiltro" value="@anoSelecionado" />
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="incluirInativos" name="incluirInativos"
+                       value="true" checked="@(incluirInativos ? "checked" : null)" />
+                <label class="form-check-label" for="incluirInativos">Exibir inativos</label>
+            </div>
+        </form>
+        <table id="minhaTabela" class="row-border cell-border compact stripe responsive table text-start">
+            <caption class="visually-hidden">Progresso de vendas e ações disponíveis para cada vendedor</caption>
             <thead>
-                <tr>            
-                    <th>            
-                        @Html.DisplayName("ID")            
-                    </th>
-
-                    <th>
+                <tr>
+                    <th scope="col">@Html.DisplayName("ID")</th>
+                    <th scope="col">
                         @Html.DisplayNameFor(model => model.NomeCompleto)
                     </th>
-            
-                    <th>
+                    <th scope="col">
                         @Html.DisplayNameFor(model => model.Email)
                     </th>
-
-                    <th>
+                    <th scope="col">
                         @Html.DisplayNameFor(model => model.Relacionamento)
                     </th>
-
-                    <th colspan="2">
-                        @Html.DisplayNameFor(model => model.ValorTotal)
-                    </th>          
-            
-                    <th class="centerTd">
+                    <th scope="col">Progresso</th>
+                    <th scope="col">Total vendido</th>
+                    <th scope="col">
                         @Html.DisplayNameFor(model => model.Situacao)
                     </th>
+                    <th scope="col">Detalhes</th>
+                    <th scope="col">Ações</th>
                 </tr>
             </thead>
 
@@ -133,282 +248,546 @@
                 @foreach (var item in Model)
                 {
                     <tr class="tr1">
-                        <td id="idcliente">
+                        <td>
                             @Html.DisplayFor(modelItem => item.Id)
                         </td>
-
                         <td>
-                            @Html.DisplayFor(modelItem => item.NomeCompleto)                    
+                            @Html.DisplayFor(modelItem => item.NomeCompleto)
                         </td>
-           
                         <td>
                             @Html.DisplayFor(modelItem => item.Email)
                         </td>
-               
                         <td>
                             @Html.DisplayFor(modelItem => item.Relacionamento)
                         </td>
-
                         <td>
-                            <progress value="@Html.DisplayFor(modelItem => item.ValorTotal)" max="@projecaoindividual" data-toggle="tooltip" title="@Html.DisplayFor(modelItem => item.Perc)"></progress>
+                            <div class="progress-with-label">
+                                <progress value="@(item.MetaIndividual > 0 ? item.ValorTotal.ToString(CultureInfo.InvariantCulture) : "0")"
+                                      max="@Math.Max(item.MetaIndividual, 1)"
+                                      aria-label="Progresso de vendas para @item.NomeCompleto"
+                                      aria-valuetext="@item.Perc"
+                                      title="@item.Perc"></progress>
+                                <span class="progress-label" aria-hidden="true">@item.Perc</span>
+                            </div>
                         </td>
-
+                        <td data-order="@item.ValorTotal.ToString(CultureInfo.InvariantCulture)"
+                            aria-label="Vendido @item.ValorTotalCurrency de projeção individual @item.MetaIndividualCurrency">
+                            @item.ValorTotalCurrency / @item.MetaIndividualCurrency
+                        </td>
                         <td>
-                            @Html.DisplayFor(modelItem => item.ValorTotalCurrency)
+                            @if (item.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <i class="fa-solid fa-circle-check situation-active" aria-hidden="true"></i>
+                                <span class="visually-hidden">Ativo</span>
+                            }
+                            else
+                            {
+                                <i class="fa-solid fa-circle-xmark situation-inactive" aria-hidden="true"></i>
+                                <span class="visually-hidden">Inativo</span>
+                            }
                         </td>
-
-                        <td class="centerTd">
-                            @Html.DisplayFor(modelItem => item.Situacao)
-                        </td>              
-                    </tr>         
+                        <td>
+                            <button type="button" class="btn btn-light btn-sm custom-button det_4"
+                                    data-table-action="details" data-vendedor-id="@item.Id"
+                                    aria-label="Detalhar @item.NomeCompleto" title="Detalhar">
+                                <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                        <td>
+                            @if (item.Situacao.Equals("Ativo", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <button type="button" class="btn btn-light btn-sm custom-button exc_5"
+                                        data-table-action="delete" data-vendedor-id="@item.Id"
+                                        aria-label="Inativar @item.NomeCompleto" title="Inativar">
+                                    <i class="fa-solid fa-user-slash" aria-hidden="true"></i>
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-light btn-sm custom-button reactivate-vendor-button"
+                                        data-table-action="reactivate" data-vendedor-id="@item.Id"
+                                        aria-label="Reativar @item.NomeCompleto" title="Reativar">
+                                    <i class="fa-solid fa-user-check" aria-hidden="true"></i>
+                                </button>
+                            }
+                        </td>
+                    </tr>
                 }
             </tbody>
-        
-            <tfoot>
-            </tfoot>
         </table>
     </div>
 </div>
 
-   @*  <div class="catalog"></div> *@
-    <div class="modal fade card card2" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header"></div>
-                <div class="modal-body" id="DivConteudo">
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-                </div>
-             </div>
-        </div>
-    </div>
-
-    <div class="modal fade card card2" tabindex="-1" id="ModalCorfimaExclusao" aria-labelledby="ConfirmarExclusao" aria-hidden="true">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3 class="modal-title">Apagar registro</h3>
-                </div>
-                <div class="modal-body">
-                    <p>Confirma a exclusao permanente do registro?</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Não</button>
-                    <button type="button" class="btn btn-light" id="confirm-delete-ok">Sim</button>
-                </div>
+<div class="modal fade listagem-modal" id="ModalDetalhes" tabindex="-1" aria-labelledby="DetalharRegistro" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg vendedor-details-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="DetalharRegistro">
+                    <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                    Detalhes do progresso de vendas por vendedor
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body" id="DivConteudo" aria-live="polite"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
             </div>
         </div>
     </div>
+</div>
+
+<div class="modal fade listagem-modal" tabindex="-1" id="ModalConfirmarStatus" aria-labelledby="ConfirmarStatus" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered vendedor-confirm-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="ConfirmarStatus">
+                    <i class="fa-solid fa-user-slash status-action-icon" aria-hidden="true"></i>
+                    <span id="status-action-title">Inativar vendedor</span>
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="vendedorActionAntiForgeryToken" hidden>
+                    @Html.AntiForgeryToken()
+                </div>
+                <div class="vendedor-confirm-message">
+                    <span id="status-action-icon-container" class="vendedor-confirm-icon" aria-hidden="true">
+                        <i class="fa-solid fa-user-slash status-action-icon"></i>
+                    </span>
+                    <p id="status-action-message">O vendedor será inativado. As vendas já registradas serão mantidas no histórico.</p>
+                </div>
+                <div id="deleteError" class="alert alert-danger d-none mb-0" role="alert">
+                    <span class="alert-message"></span>
+                    <button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-warning" id="confirm-status-ok">Inativar</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 
-@section scripts {
+@section Scripts {
+    <script src="~/script/datatable/datatables.min.js" asp-append-version="true"></script>
     <script>
-        let idrow = 0;
-        let url;
-        let local = 'Desenv';
-        let app = 'Site5';
-        let action = 'Index';
+        $(function () {
+            $('#incluirInativos').on('change', function () {
+                this.form.submit();
+            });
 
-        if (local == 'Producao') {
-            url = '/' + app + '/VendedorApp';
-            urlscripts = app;
-        }
-        else if (local == 'Desenv') {
-            url = '/VendedorApp';
-        }
-    
-        $(document).ready(function () {            
-            $.ajax({
-                type: 'GET',
-                url: url + '/' + action,
-                cache: true,
-                success: function (d) {
-                    var table = $('#minhaTabela').dataTable({
-                        responsive: true,
-                        processing: true,
-                        serverSide: false,
-                        paging: true,
-                        info: true,
-                        searching: true,                      
-                        cache: true,
-                        data: d.data,
-                        select: true,
-                        pagingType: 'simple_numbers',
-                        stripeClasses: [],
-                        "lengthMenu": [
-                            [7 ,15, 30, -1],
-                            [7, 15, 30, 'Todos'],
-                        ],
-                        lengthChange: true,
-                        buttons: [
-                            { extend: 'excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel"></i>' },
-                            { extend: 'pdf', className: 'btn btn-primary',  text: '<i class="fa-regular fa-file-pdf"></i>' },
-                            { extend: 'print', className: 'btn btn-primary', text: '<i class="fa-solid fa-print"></i>' }
-                        ],
-                        "aoColumnDefs": [
-                            { "orderable": false, "targets": [5, 6, 7, 8] },
-                            { "orderable": true, "targets": [1, 2, 3, 4] },
-                            { "visible": true, "targets": [ 0, 1, 2, 3, 4, 5, 6, 7, 8] },
-                            { "className": "dt-left", "targets": [0, 1] },
-                            { "className": "dt-center", "targets": [2, 3, 4, 5, 6, 7, 8] }                            
-                        ],
-                        "columns": [
-                              { "data": "Id", "class": "minhaTabelaCelula" },
-                              { "data": "NomeCompleto", "class": "minhaTabelaCelula" },
-                              { "data": "Email", "class": "minhaTabelaCelula" },
-                              { "data": "Relacionamento", "class": "minhaTabelaCelula" },
-                              { "data": "Progresso", "class": "minhaTabelaCelula" },
-                              { "data": "ValorTotal", "class": "minhaTabelaCelula" },
-                              { "data": "Situacao",
-                                "render": function (row, data, dataIndex) {
-                                    if (row == "Regular")
-                                             return '<i data-toggle="tooltip" title="Regular" class="fa-solid fa-circle-check circ_1 minhaTabelaCelula" ></i>';
-                                    else if (row == "Irregular")
-                                               return '<i data-toggle="tooltip" title="Irregular" class="fa-solid fa-circle-xmark circ_2 minhaTabelaCelula" ></i>';
-                                    else
-                                             return '<i data-toggle="tooltip" title="Indefinido" class="fa-solid fa-circle-exclamation circ_3 minhaTabelaCelula" ></i>';
-                                }
-                             },
-                             {
-                                "data": null, class: "center larguraDt",
-                                render: function (data, type, row) {
-                                          return '<button id="bntDetalhar" type="button" data-toggle="tooltip" title="Detalhar" class="btn btn-light btn-sm custom-button minhaTabelaCelula det_4"><i class="fa-regular fa-window-maximize""></i></button>'
-                                }
-                             },                            
-                            {
-                                "data": null, class: "center larguraDt",
-                                render: function (data, type, row) {
-                                          return '<button id="bntExcluir" type="button" data-toggle="tooltip" title="Excluir" class="btn btn-light btn-sm custom-button minhaTabelaCelula exc_5"><i class="fa-regular fa-trash-can"></i></i></button>'
-                                }
-                            }
-                        ],
-                        "order": [[5, 'desc']],
-                        language: {
-                            url: '//cdn.datatables.net/plug-ins/2.1.8/i18n/pt-BR.json'
-                        },
-                        drawCallback: function (settings) {
-                            $('[data-toggle="tooltip"]').tooltip();
-                        }
-                    });
+            function renderSituationIcon(value) {
+                const situation = String(value || '').trim();
+                const normalizedSituation = situation
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLocaleLowerCase('pt-BR');
 
-                    table.on('click', 'button', function (e) {
-                        let currentTargetId = (e.currentTarget).id;
-                        idrow = $(this).closest('tr').find('#idcliente').text();                      
-                        if (currentTargetId === 'bntDetalhar') {
-                            var urlinterna = url + "/Details/" + idrow;
-                            $("#DivConteudo").load(urlinterna, function () {
-                                $("#ModalDetalhes").modal("show");
-                                $("#botaoVoltar").hide("show");
-                            })
-                        }
-                        else if (currentTargetId === 'bntExcluir') {                            
-                            $("#ModalCorfimaExclusao").modal("show");
-                        }
-                    });
-                },
-                failure: function (err) {
+                if (normalizedSituation === 'ativo') {
+                    return '<i class="fa-solid fa-circle-check situation-active" aria-hidden="true"></i><span class="visually-hidden">Ativo</span>';
                 }
-            });
+                if (normalizedSituation === 'inativo') {
+                    return '<i class="fa-solid fa-circle-xmark situation-inactive" aria-hidden="true"></i><span class="visually-hidden">Inativo</span>';
+                }
+                return '<i class="fa-solid fa-circle-check situation-active" aria-hidden="true"></i><span class="visually-hidden">Ativo</span>';
+            }
 
-            $('#ModalCorfimaExclusao').find('.modal-footer #confirm-delete-ok').on('click', function () {
-                fDelete(idrow);
-                $('#ModalCorfimaExclusao').modal('hide');
-                return false;
-            });
-            
-            $('#minhaTabela').on('click', 'tr', function () {
-                                                var spanValue = $(this).find('td:eq(5) span:first').text();
-                                                console.log(spanValue);
-            });
-            
-            var projecao = '@ViewData["projecao"]'
-            var totalvenda = '@totalvendacurrency'
-            var ctxStatus = document.getElementById('statusChart').getContext('2d');            
-            var statusChart = new Chart(ctxStatus, {
-                type: 'bar',
-                data: 
-                {                    
-                    labels: [''],
-                
-                    datasets:
-                    [{
-                          label: ['Vendas'],
-                            data: [totalvenda],
-                          backgroundColor: ['rgba(75, 1192, 192, 0.2)' ],
-                            borderColor: ['rgb(75, 1192, 192)'],
-                          borderWidth: 1
-                    },
+            const table = $('#minhaTabela').DataTable({
+                responsive: true,
+                paging: true,
+                info: true,
+                searching: true,
+                pageLength: 7,
+                lengthMenu: [
+                    [7, 15, 30, -1],
+                    [7, 15, 30, 'Todos']
+                ],
+                layout: {
+                    topStart: {
+                        buttons: [
+                            { extend: 'excel', titleAttr: 'Exportar para Excel', className: 'btn btn-primary', text: '<i class="far fa-file-excel" aria-hidden="true"></i><span class="visually-hidden">Exportar para Excel</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
+                            { extend: 'pdf', titleAttr: 'Exportar para PDF', className: 'btn btn-primary', text: '<i class="fa-regular fa-file-pdf" aria-hidden="true"></i><span class="visually-hidden">Exportar para PDF</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } },
+                            { extend: 'print', titleAttr: 'Imprimir tabela', className: 'btn btn-primary', text: '<i class="fa-solid fa-print" aria-hidden="true"></i><span class="visually-hidden">Imprimir tabela</span>', exportOptions: { columns: [0, 1, 2, 3, 5, 6] } }
+                        ]
+                    }
+                },
+                columnDefs: [
+                    { targets: [4, 6, 7, 8], orderable: false },
+                    { targets: [0, 1, 2, 3, 4, 5], className: 'dt-left' },
+                    { targets: [6, 7, 8], className: 'dt-center' },
                     {
-                          label: ['Projeção'],
-                          data: [projecao],
-                              backgroundColor: ['rgba(153, 102, 255, 0.2)'],
-                                borderColor: ['rgb(153, 102, 255)'],
-                          borderWidth: 1
-                    },
-                    {
-                          label: ['Diferença'],
-                            data: [projecao - totalvenda],
-                              backgroundColor: ['rgba(255, 99, 132, 0.2)'],
-                              borderColor: ['rgb(255, 99, 132)'],
-                          borderWidth: 1
-                    }]
-                
-                },           
-                options: 
-                {
-                    responsive: true, 
-                    maintainAspectRatio: false, 
-                    indexAxis: 'y', 
-                    legend: 
-                    {
-                        position: 'top', 
-                        labels: 
-                        {
-                           color: '#333'
-                        }
-                    }   
-                },                
-                scales: 
-                {
-                    x:
-                    {
-                        beginAtZero: true, 
-                            ticks:
-                            {
-                                color: '#333' 
+                        targets: 6,
+                        render: function (value, type) {
+                            const situation = $('<div>').html(value || '').text().trim();
+                            if (type !== 'display') {
+                                return situation;
                             }
-                    },
-                    y: 
-                    {
-                        ticks: 
-                        {
-                            color: '#333' 
+                            return renderSituationIcon(situation);
                         }
                     }
-                },                
-                animation: 
-                {
-                    duration: 1500, 
-                    easing: 'easeInOutQuad'
+                ],
+                order: [[5, 'desc']],
+                initComplete: function () {
+                    const container = this.api().table().container();
+                    const search = container.querySelector('.dt-search');
+                    const inactiveSellerFilter = document.getElementById('inactiveSellerFilter');
+                    if (search && inactiveSellerFilter) {
+                        search.prepend(inactiveSellerFilter);
+                    }
+                },
+                language: {
+                    url: '@Url.Content("~/script/datatable/pt-BR.json")'
                 }
             });
-      });      
 
-        function fDelete(idrow) {
-            $.post('@Url.Action("Delete", "VendedorApp")', { id: idrow }, function(response) {
-                    window.location.href = '@Url.Action("index", "VendedorApp")';
-            })
-            .fail(function(jqxhr, textStatus, errorThrown) {
-                console.error("Erro: " + textStatus + " - " + errorThrown);
+            const detailsModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalDetalhes'));
+            let detailsRequestVersion = 0;
+            $('#ModalDetalhes').on('hidden.bs.modal', function () { detailsRequestVersion++; });
+            const statusModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('ModalConfirmarStatus'));
+            let selectedVendedorId = null;
+            let selectedVendedorAtivo = false;
+            const antiForgeryToken = document.querySelector(
+                '#vendedorActionAntiForgeryToken input[name="__RequestVerificationToken"]').value;
 
-                var isUserAuthorized = @User.Identity.IsAuthenticated.ToString().ToLower();
+            $('#anoVendas').on('change', function () {
+                const selectedYear = Number($(this).val());
+                const yearSelect = $(this);
+                yearSelect.prop('disabled', true);
 
-                if (!isUserAuthorized) {
-                       window.location.href = '@Url.Action("login", "Account")';
-                }
+                $.ajax({
+                    url: '@Url.Action("UpdateYear", "VendedorApp")',
+                    method: 'POST',
+                    data: {
+                        ano: selectedYear,
+                        incluirInativos: @incluirInativos.ToString().ToLowerInvariant(),
+                        __RequestVerificationToken: antiForgeryToken
+                    }
+                }).done(function (painel) {
+                    if (!painel || !Array.isArray(painel.vendedores)) {
+                        return;
+                    }
+
+                    table.clear();
+                    table.rows.add(painel.vendedores.map(function (vendedor) {
+                        return createVendedorRow(vendedor, painel);
+                    }));
+                    table.draw(false);
+                    updateDashboard(painel);
+
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('ano', String(painel.anoSelecionado));
+                    window.history.replaceState({}, '', url);
+                    document.getElementById('anoFiltro').value = painel.anoSelecionado;
+                    const projectionUrl = new URL($('#metaAnualEdit').attr('href'), window.location.origin);
+                    projectionUrl.searchParams.set('ano', String(painel.anoSelecionado));
+                    $('#metaAnualEdit').attr('href', projectionUrl.toString());
+                    $('#cadastrarMetaAnual').attr('href', projectionUrl.toString());
+                }).fail(function () {
+                    window.location.assign('@Url.Action("Index", "VendedorApp")' +
+                        '?ano=' + encodeURIComponent(selectedYear) +
+                        '&incluirInativos=' + (@incluirInativos.ToString().ToLowerInvariant() ? 'true' : 'false'));
+                }).always(function () {
+                    yearSelect.prop('disabled', false);
+                });
             });
-        };
 
+            $(document).on('click', 'button[data-table-action="details"]', function () {
+                const vendedorId = $(this).data('vendedor-id');
+                const detailsUrl = '@Url.Action("Details", "VendedorApp")' + '?id=' + encodeURIComponent(vendedorId) +
+                    '&ano=' + encodeURIComponent(document.getElementById('anoFiltro').value);
+                const requestVersion = ++detailsRequestVersion;
+
+                $('#DivConteudo').html('<p role="status">Carregando detalhes...</p>');
+                detailsModal.show();
+                $.get(detailsUrl).done(function (response) {
+                    if (requestVersion === detailsRequestVersion) $('#DivConteudo').html(response);
+                }).fail(function () {
+                    if (requestVersion === detailsRequestVersion) {
+                        $('#DivConteudo').html('<div class="alert alert-danger mb-0" role="alert">Não foi possível carregar os detalhes das vendas. Tente novamente.<button type="button" class="btn-close" data-hide-alert aria-label="Fechar aviso"></button></div>');
+                    }
+                });
+            });
+
+            table.on('click', 'button[data-table-action="delete"], button[data-table-action="reactivate"]', function () {
+                selectedVendedorId = $(this).data('vendedor-id');
+                selectedVendedorAtivo = $(this).data('table-action') === 'reactivate';
+                $('#deleteError').addClass('d-none').find('.alert-message').text('');
+                configureStatusConfirmation(selectedVendedorAtivo);
+                statusModal.show();
+            });
+
+            $('#confirm-status-ok').on('click', function () {
+                if (!selectedVendedorId) {
+                    $('#deleteError').removeClass('d-none').find('.alert-message').text('Não foi possível identificar o vendedor selecionado.');
+                    return;
+                }
+
+                const confirmButton = $(this).prop('disabled', true);
+                const statusUrl = selectedVendedorAtivo
+                    ? '@Url.Action("Reactivate", "VendedorApp")'
+                    : '@Url.Action("Delete", "VendedorApp")';
+                const actionError = selectedVendedorAtivo
+                    ? 'Não foi possível reativar o vendedor. Tente novamente.'
+                    : 'Não foi possível inativar o vendedor. Tente novamente.';
+                $.ajax({
+                    url: statusUrl,
+                    type: 'POST',
+                    dataType: 'json',
+                    data: {
+                        __RequestVerificationToken: antiForgeryToken,
+                        id: selectedVendedorId,
+                        ano: Number($('#anoFiltro').val()),
+                        incluirInativos: $('#incluirInativos').is(':checked')
+                    }
+                })
+                    .done(function (result) {
+                        if (!result || !Array.isArray(result.vendedores)) {
+                            $('#deleteError').removeClass('d-none').find('.alert-message').text('A resposta do servidor não pôde ser processada. Atualize a página e tente novamente.');
+                            return;
+                        }
+
+                        table.clear();
+                        table.rows.add(result.vendedores.map(function (vendedor) {
+                            return createVendedorRow(vendedor, result);
+                        }));
+                        const pageInfo = table.page.info();
+                        if (pageInfo.pages > 0 && pageInfo.page >= pageInfo.pages) {
+                            table.page(pageInfo.pages - 1);
+                        }
+
+                        table.draw(false);
+                        updateDashboard(result);
+                        statusModal.hide();
+                        selectedVendedorId = null;
+                    })
+                    .fail(function (xhr) {
+                        if (xhr.status === 401 || xhr.status === 403) {
+                            window.location.assign('@Url.Action("Login", "Account")');
+                            return;
+                        }
+
+                        const message = xhr.responseJSON && xhr.responseJSON.message
+                            ? xhr.responseJSON.message
+                            : actionError;
+                        $('#deleteError').removeClass('d-none').find('.alert-message').text(message);
+                    })
+                    .always(function () {
+                        confirmButton.prop('disabled', false);
+                    });
+            });
+
+            function createVendedorRow(vendedor, painel) {
+                const row = document.createElement('tr');
+                row.className = 'tr1';
+
+                function addTextCell(value) {
+                    const cell = document.createElement('td');
+                    cell.textContent = value == null ? '' : String(value);
+                    row.appendChild(cell);
+                    return cell;
+                }
+
+                addTextCell(vendedor.id);
+                addTextCell(vendedor.nomeCompleto);
+                addTextCell(vendedor.email);
+                addTextCell(vendedor.relacionamento);
+
+                const progressCell = document.createElement('td');
+                const progressWrapper = document.createElement('div');
+                progressWrapper.className = 'progress-with-label';
+                const progress = document.createElement('progress');
+                const individualProjection = Number(vendedor.metaIndividual);
+                progress.value = individualProjection > 0 ? Number(vendedor.valorTotal) : 0;
+                progress.max = Math.max(individualProjection, 1);
+                progress.setAttribute('aria-label', `Progresso de vendas para ${vendedor.nomeCompleto}`);
+                progress.setAttribute('aria-valuetext', vendedor.perc);
+                progress.title = vendedor.perc;
+                const progressLabel = document.createElement('span');
+                progressLabel.className = 'progress-label';
+                progressLabel.setAttribute('aria-hidden', 'true');
+                progressLabel.textContent = vendedor.perc;
+                progressWrapper.appendChild(progress);
+                progressWrapper.appendChild(progressLabel);
+                progressCell.appendChild(progressWrapper);
+                row.appendChild(progressCell);
+
+                const totalCell = addTextCell(
+                    `${vendedor.valorTotalCurrency} / ${vendedor.metaIndividualCurrency}`);
+                totalCell.dataset.order = String(vendedor.valorTotal);
+                totalCell.setAttribute(
+                    'aria-label',
+                    `Vendido ${vendedor.valorTotalCurrency} de projeção individual ${vendedor.metaIndividualCurrency}`);
+
+                const situationCell = document.createElement('td');
+                situationCell.innerHTML = renderSituationIcon(vendedor.situacao);
+                row.appendChild(situationCell);
+
+                const detailsCell = document.createElement('td');
+                const detailsButton = document.createElement('button');
+                detailsButton.type = 'button';
+                detailsButton.className = 'btn btn-light btn-sm custom-button det_4';
+                detailsButton.dataset.tableAction = 'details';
+                detailsButton.dataset.vendedorId = String(vendedor.id);
+                detailsButton.setAttribute('aria-label', `Detalhar ${vendedor.nomeCompleto}`);
+                detailsButton.title = 'Detalhar';
+                detailsButton.innerHTML = '<i class="fa-solid fa-chart-line" aria-hidden="true"></i>';
+                detailsCell.appendChild(detailsButton);
+                row.appendChild(detailsCell);
+
+                const actionsCell = document.createElement('td');
+                if (vendedor.inativo) {
+                    const reactivateButton = document.createElement('button');
+                    reactivateButton.type = 'button';
+                    reactivateButton.className = 'btn btn-light btn-sm custom-button reactivate-vendor-button';
+                    reactivateButton.dataset.tableAction = 'reactivate';
+                    reactivateButton.dataset.vendedorId = String(vendedor.id);
+                    reactivateButton.setAttribute('aria-label', `Reativar ${vendedor.nomeCompleto}`);
+                    reactivateButton.title = 'Reativar';
+                    reactivateButton.innerHTML = '<i class="fa-solid fa-user-check" aria-hidden="true"></i>';
+                    actionsCell.appendChild(reactivateButton);
+                } else {
+                    const inactivateButton = document.createElement('button');
+                    inactivateButton.type = 'button';
+                    inactivateButton.className = 'btn btn-light btn-sm custom-button exc_5';
+                    inactivateButton.dataset.tableAction = 'delete';
+                    inactivateButton.dataset.vendedorId = String(vendedor.id);
+                    inactivateButton.setAttribute('aria-label', `Inativar ${vendedor.nomeCompleto}`);
+                    inactivateButton.title = 'Inativar';
+                    inactivateButton.innerHTML = '<i class="fa-solid fa-user-slash" aria-hidden="true"></i>';
+                    actionsCell.appendChild(inactivateButton);
+                }
+                row.appendChild(actionsCell);
+
+                return row;
+            }
+
+            function configureStatusConfirmation(reativar) {
+                const action = reativar
+                    ? {
+                        title: 'Reativar vendedor',
+                        message: 'O vendedor voltará a aparecer entre os ativos. Os dados e vendas existentes serão preservados.',
+                        button: 'Reativar',
+                        icon: 'fa-user-check'
+                    }
+                    : {
+                        title: 'Inativar vendedor',
+                        message: 'O vendedor será inativado. As vendas já registradas serão mantidas no histórico.',
+                        button: 'Inativar',
+                        icon: 'fa-user-slash'
+                    };
+
+                $('#status-action-title').text(action.title);
+                $('#status-action-message').text(action.message);
+                $('.status-action-icon')
+                    .toggleClass('fa-user-check', reativar)
+                    .toggleClass('fa-user-slash', !reativar);
+                $('#status-action-icon-container').toggleClass('is-reactivation', reativar);
+                $('#confirm-status-ok')
+                    .text(action.button)
+                    .toggleClass('btn-success', reativar)
+                    .toggleClass('btn-warning', !reativar);
+            }
+
+            function updateDashboard(painel) {
+                document.getElementById('tituloVendasAno').textContent =
+                    `Vendas realizadas em ${painel.anoSelecionado}`;
+                document.getElementById('totalVendasAtivas').textContent = painel.totalVendasAtivasCurrency;
+                document.getElementById('projecaoIndividual').textContent = painel.projecaoIndividualCurrency;
+                document.getElementById('quantidadeVendedoresAtivos').textContent =
+                    painel.quantidadeVendedoresAtivos;
+                document.getElementById('quantidadeVendedoresPlanejada').textContent =
+                    painel.quantidadeVendedoresPlanejada;
+                document.getElementById('metaIndividualOriginal').textContent =
+                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+                        .format(Number(painel.projecaoIndividualOriginal));
+                document.getElementById('vendasInativosAno').textContent =
+                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+                        .format(Number(painel.vendasInativosAno));
+                document.getElementById('metaAnual').textContent =
+                    Number(painel.projecao) > 0
+                        ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+                            .format(Number(painel.projecao))
+                        : 'Não definida';
+
+                const annualSales = Number(painel.totalVendasAtivas);
+                const projection = Number(painel.projecao);
+                const percentage = projection > 0 ? annualSales / projection : 0;
+                const remaining = projection > annualSales ? projection - annualSales : 0;
+                const percentageText = new Intl.NumberFormat('pt-BR', {
+                    style: 'percent',
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1
+                }).format(percentage);
+                const remainingText = new Intl.NumberFormat('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                    maximumFractionDigits: 0
+                }).format(remaining);
+                const progressWidth = Math.min(Math.max(percentage * 100, 0), 100);
+
+                document.getElementById('resumoMetaAnual').textContent =
+                    projection > 0 ? `${percentageText} da meta anual` : 'Meta anual não definida';
+                document.getElementById('percentualMetaAnual').textContent = projection > 0 ? percentageText : '—';
+                document.getElementById('barraMetaAnual').style.width =
+                    `${progressWidth.toFixed(1)}%`;
+                document.getElementById('barraMetaAnual').classList.toggle(
+                    'dashboard-progress-complete',
+                    percentage >= 1);
+                document.querySelector('.dashboard-progress-track')
+                    .setAttribute('aria-valuenow', progressWidth.toFixed(1));
+                document.querySelector('.dashboard-progress-track')
+                    .setAttribute('aria-valuetext', projection > 0 ? percentageText : 'Meta anual não definida');
+                document.getElementById('vendasRealizadasProgress').textContent =
+                    painel.totalVendasAtivasCurrency;
+                document.getElementById('metaAnualProgress').textContent = projection > 0
+                    ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(projection)
+                    : 'Não definida';
+                document.getElementById('valorRestanteMetaTexto').textContent =
+                    projection <= 0 ? 'Meta anual não definida.' : remaining > 0
+                        ? `Faltam ${remainingText} para atingir a meta`
+                        : 'Meta anual atingida';
+                document.getElementById('cadastrarMetaAnual').hidden = projection > 0;
+
+                const bestSellers = document.getElementById('melhoresDesempenhos');
+                while (bestSellers.firstChild) {
+                    bestSellers.removeChild(bestSellers.firstChild);
+                }
+
+                painel.vendedores
+                    .filter(vendedor => !vendedor.inativo && Number(vendedor.valorTotal) > 0)
+                    .sort((left, right) => Number(right.valorTotal) - Number(left.valorTotal))
+                    .slice(0, 3)
+                    .forEach((vendedor, index) => {
+                        const line = document.createElement('p');
+                        line.className = 'dashboard-ranking-row';
+                        const name = document.createElement('span');
+                        name.className = 'dashboard-ranking-name';
+                        name.appendChild(document.createTextNode(`${index + 1}° `));
+                        const link = document.createElement('button');
+                        link.type = 'button';
+                        link.className = 'btn btn-link p-0 text-start';
+                        link.dataset.tableAction = 'details';
+                        link.dataset.vendedorId = String(vendedor.id);
+                        link.setAttribute('aria-label', `Detalhes do progresso de vendas de ${vendedor.nomeCompleto}`);
+                        link.textContent = vendedor.nomeCompleto;
+                        name.appendChild(link);
+                        line.appendChild(name);
+                        const value = document.createElement('span');
+                        value.className = 'dashboard-ranking-value';
+                        const amount = document.createElement('span');
+                        amount.className = 'font-venda';
+                        amount.textContent = vendedor.valorTotalCurrency;
+                        value.appendChild(amount);
+                        const individualPercentage = document.createElement('span');
+                        individualPercentage.className = 'dashboard-ranking-percent';
+                        individualPercentage.textContent = vendedor.perc;
+                        value.appendChild(individualPercentage);
+                        line.appendChild(value);
+                        bestSellers.appendChild(line);
+                    });
+            }
+        });
     </script>
 }

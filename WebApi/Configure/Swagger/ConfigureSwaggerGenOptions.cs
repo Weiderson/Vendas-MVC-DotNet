@@ -24,13 +24,13 @@ namespace WebApi.Configure.Swagger
         {
             var info = new OpenApiInfo()
             {
-                Title = "WebApi - Sistema Vendedores",
+                Title = "API de Gestão de Vendas",
                 Version = description.ApiVersion.ToString()
             };
 
             if (description.IsDeprecated)
             {
-                info.Description += " (deprecated)";
+                info.Description += " (descontinuada)";
             }
 
             return info;
