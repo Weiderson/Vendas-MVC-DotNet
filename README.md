@@ -4,7 +4,7 @@
 
 Acompanhe as vendas do ano, compare o realizado com a meta e consulte o desempenho de cada vendedor. Administradores também podem gerenciar vendas, vendedores, fotos, metas e perfis de acesso.
 
-A versão atual do MVC inclui a interface revisada e uma demonstração sem login. [Conheça a interface atualizada](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/mvc-interface-atualizada)
+A versão atual do MVC inclui a interface revisada e uma demonstração sem login. [Conheça a interface atualizada](https://github.com/Weiderson/Vendas-MVC-DotNet/tree/mvc-interface-atualizada)
 
 ## Visão geral
 
@@ -86,7 +86,7 @@ dotnet test ./tests/Vendas.IntegrationTests/Vendas.IntegrationTests.csproj
 
 ## Evolução do projeto
 
-A primeira versão do MVC, em .NET 9, está disponível na tag [mvc-original-2025](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/mvc-original-2025).
+A primeira versão do MVC, em .NET 9, está disponível na tag [mvc-original-2025](https://github.com/Weiderson/Vendas-MVC-DotNet/tree/mvc-original-2025).
 
 A interface em Angular é mantida em um repositório separado. [Vendas-Angular-DotNet](https://github.com/Weiderson/Vendas-Angular-DotNet)
 
