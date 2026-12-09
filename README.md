@@ -21,7 +21,7 @@ A captura mostra o painel após o login, com dados fictícios. Para experimentar
 
 O ZIP para Windows inclui a aplicação e a API. Instale o **ASP.NET Core Runtime 10**, extraia o pacote e siga o **LEIA-ME.md**. O **Iniciar.cmd** prepara automaticamente as chaves e os bancos SQLite na primeira execução.
 
-[Baixar o ZIP para Windows](https://github.com/Weiderson/WebApp-WebApi-Vendas/releases/download/candidato-2026-12-08/Vendas-MVC-DotNet-candidato-2026-12-08.zip) · [Ver a pré-release e as notas](https://github.com/Weiderson/WebApp-WebApi-Vendas/releases/tag/candidato-2026-12-08)
+[Baixar o ZIP para Windows](https://github.com/Weiderson/Vendas-MVC-DotNet/releases/download/candidato-2026-12-08/Vendas-MVC-DotNet-candidato-2026-12-08.zip) · [Ver a pré-release e as notas](https://github.com/Weiderson/Vendas-MVC-DotNet/releases/tag/candidato-2026-12-08)
 
 ## Executar localmente
 
@@ -103,8 +103,8 @@ dotnet test ./tests/Vendas.IntegrationTests/Vendas.IntegrationTests.csproj
 
 ## Evolução do projeto
 
-- A [versão anterior do MVC em .NET 10](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/main) está na branch `main`.
-- A [versão original em .NET 9](https://github.com/Weiderson/WebApp-WebApi-Vendas/tree/mvc-original-2025) está na tag `mvc-original-2025`.
+- A [versão anterior do MVC em .NET 10](https://github.com/Weiderson/Vendas-MVC-DotNet/tree/main) está na branch `main`.
+- A [versão original em .NET 9](https://github.com/Weiderson/Vendas-MVC-DotNet/tree/mvc-original-2025) está na tag `mvc-original-2025`.
 - A [versão Angular](https://github.com/Weiderson/Vendas-Angular-DotNet) tem repositório próprio.
 
 ## Autor
